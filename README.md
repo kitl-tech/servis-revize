@@ -1,6 +1,6 @@
 # Hlídač servisů a revizí - Kitl
 
-Webová aplikace pro evidenci revizí a servisu ve firmě Kitl (elektro, požární ochrana, stroje a technologie).
+Webová aplikace pro evidenci revizí a servisu ve firmě Kitl.
 Přihlášení firemním účtem Microsoft 365, data jsou v seznamech SharePoint na webu **Termíny kontrol**,
 PDF revizní zprávy v knihovně Dokumenty (složka `Revizni zpravy`).
 
@@ -54,8 +54,7 @@ Kdo má aplikaci používat, musí být členem webu SharePoint Termíny kontrol
 |---|---|
 | Title | zařízení / předmět |
 | RvKind | typ úkonu |
-| RvArea | oblast: `elektro`, `pozarni`, `stroje` |
-| RvBranch | firma: `CZ`, `DE` |
+| RvArea | oblast: `revize`, `servis` |
 | RvPlace | umístění |
 | RvInterval | interval v měsících |
 | RvLast, RvNext | poslední a příští termín, text `RRRR-MM-DD` |

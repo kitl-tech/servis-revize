@@ -144,7 +144,7 @@ dialog::backdrop{background:#0d1c2499}
     <label>Typ úkonu<input id="f-kind" list="kinds" placeholder="např. Revize elektroinstalace"></label>
     <datalist id="kinds"></datalist>
     <label>Zařízení / předmět<input id="f-name" placeholder="např. Rozvaděč RH1, kompresor Atlas Copco"></label>
-    <label>Oblast<select id="f-cat"><option value="elektro">Elektro</option><option value="pozarni">Požární ochrana</option><option value="stroje">Stroje a technologie</option></select></label>
+    <label>Oblast<select id="f-cat"><option value="revize">Revize</option><option value="servis">Servis</option></select></label>
     <label>Umístění<input id="f-place" placeholder="např. Sklad 2, kotelna, budova A"></label>
     <div class="g2">
       <label>Interval (měsíce)<input id="f-int" type="number" min="1" max="120" value="12"></label>
@@ -198,23 +198,24 @@ dialog::backdrop{background:#0d1c2499}
 const C=Object.assign({soonDays:30},window.APP_CONFIG||{});
 const G='https://graph.microsoft.com/v1.0';
 const SC_RW=['Sites.ReadWrite.All'],SC_MANAGE=['Sites.Manage.All'];
-const CATS={elektro:'Elektro',pozarni:'Požární ochrana',stroje:'Stroje a technologie'};
+const CATS={revize:'Revize',servis:'Servis'};
+const normCat=c=>c==='servis'?'servis':'revize';
 const BR={CZ:'Kitl CZ',DE:'Kitl GmbH Zittau'};
 const PRESETS=[
- ['elektro','Revize elektroinstalace',36],
- ['elektro','Revize elektrických spotřebičů a nářadí',12],
- ['elektro','Revize hromosvodu',24],
- ['elektro','Kontrola nouzového osvětlení',12],
- ['pozarni','Kontrola hasicích přístrojů',12],
- ['pozarni','Kontrola požárních hydrantů',12],
- ['pozarni','Kontrola požárních dveří a uzávěrů',12],
- ['pozarni','Kontrola EPS (elektrická požární signalizace)',12],
- ['stroje','Revize tlakové nádoby (kompresor)',12],
- ['stroje','Revize a kontrola plynového kotle',12],
- ['stroje','Kontrola chladicího zařízení (F-plyny)',12],
- ['stroje','Servis VZT / klimatizace',12],
- ['stroje','Kontrola skladových regálů',12],
- ['stroje','Revize zdvihacího zařízení / VZV',12]];
+ ['revize','Revize elektroinstalace',36],
+ ['revize','Revize elektrických spotřebičů a nářadí',12],
+ ['revize','Revize hromosvodu',24],
+ ['revize','Kontrola nouzového osvětlení',12],
+ ['revize','Kontrola hasicích přístrojů',12],
+ ['revize','Kontrola požárních hydrantů',12],
+ ['revize','Kontrola požárních dveří a uzávěrů',12],
+ ['revize','Kontrola EPS (elektrická požární signalizace)',12],
+ ['revize','Revize tlakové nádoby (kompresor)',12],
+ ['revize','Revize a kontrola plynového kotle',12],
+ ['revize','Kontrola chladicího zařízení (F-plyny)',12],
+ ['servis','Servis VZT / klimatizace',12],
+ ['revize','Kontrola skladových regálů',12],
+ ['revize','Revize zdvihacího zařízení / VZV',12]];
 const ITEM_COLS=[['RvKind','Typ úkonu'],['RvArea','Oblast'],['RvBranch','Firma'],['RvPlace','Umístění'],['RvInterval','Interval (měsíce)','num'],['RvLast','Poslední provedení'],['RvNext','Příští termín'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvContact','Kontakt'],['RvNote','Poznámka','multi'],['RvDocUrl','Poslední zpráva - odkaz'],['RvDocName','Poslední zpráva - název']];
 const REC_COLS=[['RvItem','Položka (ID)'],['RvDate','Datum provedení'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvNote','Výsledek','multi'],['RvDocUrl','Zpráva - odkaz'],['RvDocName','Zpráva - název']];
 
@@ -274,7 +275,7 @@ async function createLists(){
  if(!listId)listId=(await g(`/sites/${siteId}/lists`,{method:'POST',scopes:SC_MANAGE,body:{displayName:C.itemsList,columns:ITEM_COLS.map(colDef),list:{template:'genericList'}}})).id;
  if(!recListId)recListId=(await g(`/sites/${siteId}/lists`,{method:'POST',scopes:SC_MANAGE,body:{displayName:C.recordsList,columns:REC_COLS.map(colDef),list:{template:'genericList'}}})).id;
 }
-const fromItem=x=>{const f=x.fields||{};return{id:String(x.id),name:f.Title||'',kind:f.RvKind||'',cat:f.RvArea||'',branch:f.RvBranch||'CZ',place:f.RvPlace||'',interval:Number(f.RvInterval)||12,
+const fromItem=x=>{const f=x.fields||{};return{id:String(x.id),name:f.Title||'',kind:f.RvKind||'',cat:normCat(f.RvArea),branch:f.RvBranch||'CZ',place:f.RvPlace||'',interval:Number(f.RvInterval)||12,
  last:f.RvLast||'',next:f.RvNext||'',supplier:f.RvSupplier||'',tech:f.RvTech||'',contact:f.RvContact||'',note:f.RvNote||'',
  doc:safeUrl(f.RvDocUrl)?{url:f.RvDocUrl,name:f.RvDocName||'Revizní zpráva'}:null,modBy:x.lastModifiedBy?.user?.displayName||''}};
 const toFields=v=>({Title:v.name,RvKind:v.kind,RvArea:v.cat,RvBranch:v.branch,RvPlace:v.place,RvInterval:Number(v.interval)||12,RvLast:v.last,RvNext:v.next,RvSupplier:v.supplier,RvTech:v.tech,RvContact:v.contact,RvNote:v.note});
@@ -338,8 +339,8 @@ $('csv').addEventListener('click',()=>{
 /* ---------- formulář zařízení ---------- */
 let editId=null,nextTouched=false;
 function openItem(it){editId=it?it.id:null;nextTouched=!!it;$('fi-title').textContent=it?'Upravit zařízení':'Nové zařízení';
- const v=it||{cat:'elektro',branch:'CZ',interval:12};
- $('f-kind').value=v.kind||'';$('f-name').value=v.name||'';$('f-cat').value=v.cat||'elektro';
+ const v=it||{cat:'revize',branch:'CZ',interval:12};
+ $('f-kind').value=v.kind||'';$('f-name').value=v.name||'';$('f-cat').value=normCat(v.cat);
  $('f-place').value=v.place||'';$('f-int').value=v.interval||12;$('f-last').value=v.last||'';$('f-next').value=v.next||'';
  $('f-sup').value=v.supplier||'';$('f-tech').value=v.tech||'';$('f-con').value=v.contact||'';$('f-note').value=v.note||'';
  $('dItem').showModal()}
