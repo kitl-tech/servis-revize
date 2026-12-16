@@ -1,6 +1,6 @@
 {
-  "name": "Servis a revize",
-  "short_name": "Revize",
+  "name": "Hlídač servisů a revizí - Kitl",
+  "short_name": "Hlídač revizí",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

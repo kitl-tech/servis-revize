@@ -1,4 +1,4 @@
-# Servis a revize
+# Hlídač servisů a revizí - Kitl
 
 Webová aplikace pro evidenci revizí a servisu ve firmě Kitl (elektro, požární ochrana, stroje a technologie).
 Přihlášení firemním účtem Microsoft 365, data jsou v seznamech SharePoint na webu **Termíny kontrol**,
@@ -11,7 +11,7 @@ Adresa: https://kitl-tech.github.io/servis-revize/
 ### 1. Registrace aplikace v Entra ID (správce M365)
 
 1. Otevřete https://entra.microsoft.com → **Aplikace → Registrace aplikací → Nová registrace**.
-2. Název: `Servis a revize`. Podporované typy účtů: **Jen účty v tomto adresáři organizace**.
+2. Název: `Hlídač servisů a revizí - Kitl`. Podporované typy účtů: **Jen účty v tomto adresáři organizace**.
 3. Identifikátor URI pro přesměrování: platforma **Jednostránková aplikace (SPA)**, adresa
    `https://kitl-tech.github.io/servis-revize/` (včetně lomítka na konci). Zaregistrovat.
 4. **Oprávnění rozhraní API → Přidat oprávnění → Microsoft Graph → Delegovaná oprávnění**:
