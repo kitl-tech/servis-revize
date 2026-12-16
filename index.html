@@ -56,7 +56,6 @@ header{background:var(--sea);padding:20px 0 26px}
 <header><div class="wrap">
   <div class="top"><h1>Hlídač servisů a revizí - Kitl</h1>
     <div class="who" id="who" hidden><span id="uname"></span><button id="reload" class="ghost" title="Načíst znovu">↻ Obnovit</button><button id="logout" class="ghost">Odhlásit</button></div></div>
-  <p class="lead">Elektro revize, požární ochrana, stroje a technologie pro Kitl CZ i Kitl GmbH Zittau na jednom místě.</p>
   <div id="dash" hidden>
   <div class="stats">
     <button class="stat over" data-st="over" aria-pressed="false"><b id="s-over">–</b><span>Po termínu</span></button>
@@ -105,7 +104,6 @@ td .act{min-height:36px;padding:0 10px;font-size:14px}
 <section id="app" hidden>
   <div class="tools">
     <input id="q" type="search" placeholder="Hledat zařízení, umístění, dodavatele…" aria-label="Hledat">
-    <select id="fbr" aria-label="Firma"><option value="">Všechny firmy</option><option value="CZ">Kitl CZ</option><option value="DE">Kitl GmbH Zittau</option></select>
     <button class="ghost" id="csv">Export CSV</button>
     <button class="pri" id="add">+ Přidat zařízení</button>
   </div>
@@ -146,10 +144,7 @@ dialog::backdrop{background:#0d1c2499}
     <label>Typ úkonu<input id="f-kind" list="kinds" placeholder="např. Revize elektroinstalace"></label>
     <datalist id="kinds"></datalist>
     <label>Zařízení / předmět<input id="f-name" placeholder="např. Rozvaděč RH1, kompresor Atlas Copco"></label>
-    <div class="g2">
-      <label>Oblast<select id="f-cat"><option value="elektro">Elektro</option><option value="pozarni">Požární ochrana</option><option value="stroje">Stroje a technologie</option></select></label>
-      <label>Firma<select id="f-branch"><option value="CZ">Kitl CZ</option><option value="DE">Kitl GmbH Zittau</option></select></label>
-    </div>
+    <label>Oblast<select id="f-cat"><option value="elektro">Elektro</option><option value="pozarni">Požární ochrana</option><option value="stroje">Stroje a technologie</option></select></label>
     <label>Umístění<input id="f-place" placeholder="např. Sklad 2, kotelna, budova A"></label>
     <div class="g2">
       <label>Interval (měsíce)<input id="f-int" type="number" min="1" max="120" value="12"></label>
@@ -301,8 +296,8 @@ let items=[],cur=null,st='',cat='';
 function status(it){if(!okDate(it.next))return 'none';const n=days(it.next);return n<0?'over':n<=C.soonDays?'soon':'ok'}
 function label(it){const s=status(it);if(s==='none')return ['p-none','Doplnit'];const n=days(it.next);
  if(s==='over')return ['p-over',`${-n} d po termínu`];if(s==='soon')return ['p-soon',n===0?'Dnes':`za ${n} d`];return ['p-ok','V pořádku']}
-function filtered(){const q=$('q').value.trim().toLowerCase(),br=$('fbr').value;
- return items.filter(it=>(!cat||it.cat===cat)&&(!br||it.branch===br)&&(!st||status(it)===st)&&(!q||[it.name,it.kind,it.place,it.supplier,it.tech].join(' ').toLowerCase().includes(q)))
+function filtered(){const q=$('q').value.trim().toLowerCase();
+ return items.filter(it=>(!cat||it.cat===cat)&&(!st||status(it)===st)&&(!q||[it.name,it.kind,it.place,it.supplier,it.tech].join(' ').toLowerCase().includes(q)))
   .sort((a,b)=>(okDate(a.next)?a.next:'0000')<(okDate(b.next)?b.next:'0000')?-1:1)}
 function render(){
  const c={over:0,soon:0,ok:0,none:0};items.forEach(it=>c[status(it)]++);
@@ -317,7 +312,7 @@ function render(){
  $('rows').innerHTML=list.map(it=>{const [cl,lb]=label(it);return `<tr data-id="${esc(it.id)}">
   <td><span class="pill ${cl}">${lb}</span></td>
   <td><div class="nm">${esc(it.name)}</div><div class="sub">${esc(it.kind)} · ${esc(CATS[it.cat]||'')}</div></td>
-  <td>${esc(it.place)}<div class="sub">${esc(BR[it.branch]||'')}</div></td>
+  <td>${esc(it.place)}</td>
   <td><b>${fmt(it.next)}</b></td><td>${fmt(it.last)}</td>
   <td>${esc(it.supplier)}<div class="sub">${esc(it.tech)}</div></td>
   <td><button class="ghost act" data-rec="${esc(it.id)}">Hotovo</button></td></tr>`}).join('');
@@ -327,16 +322,16 @@ function render(){
 $('chips').innerHTML=[['','Vše'],...Object.entries(CATS)].map(([k,v])=>`<button data-cat="${k}" aria-pressed="${k===''}">${v}</button>`).join('');
 $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.cat;for(const x of $('chips').children)x.setAttribute('aria-pressed',x===b);render()});
 document.querySelectorAll('.stat').forEach(b=>b.addEventListener('click',()=>{st=st===b.dataset.st?'':b.dataset.st;document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-pressed',x.dataset.st===st));render()}));
-$('q').addEventListener('input',render);$('fbr').addEventListener('change',render);
+$('q').addEventListener('input',render);
 $('kinds').innerHTML=PRESETS.map(p=>`<option value="${esc(p[1])}">`).join('');
 $('tpl').innerHTML=PRESETS.map((p,i)=>`<label><input type="checkbox" value="${i}">${esc(p[1])} <span class="note">· ${p[2]} m</span></label>`).join('');
 $('rows').addEventListener('click',e=>{const r=e.target.closest('[data-rec]');if(r){e.stopPropagation();openRec(r.dataset.rec);return}const tr=e.target.closest('tr');if(tr)openDet(tr.dataset.id)});
 
 /* ---------- export ---------- */
 $('csv').addEventListener('click',()=>{
- const H=['Stav','Zařízení','Typ úkonu','Oblast','Firma','Umístění','Interval (měsíce)','Poslední provedení','Příští termín','Dodavatel','Revizní technik','Kontakt','Poznámka'];
+ const H=['Stav','Zařízení','Typ úkonu','Oblast','Umístění','Interval (měsíce)','Poslední provedení','Příští termín','Dodavatel','Revizní technik','Kontakt','Poznámka'];
  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const rows=filtered().map(it=>[label(it)[1],it.name,it.kind,CATS[it.cat]||'',BR[it.branch]||'',it.place,it.interval,fmt(it.last),fmt(it.next),it.supplier,it.tech,it.contact,it.note]);
+ const rows=filtered().map(it=>[label(it)[1],it.name,it.kind,CATS[it.cat]||'',it.place,it.interval,fmt(it.last),fmt(it.next),it.supplier,it.tech,it.contact,it.note]);
  const blob=new Blob(['\ufeff'+[H,...rows].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`revize-${today()}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
 
@@ -344,7 +339,7 @@ $('csv').addEventListener('click',()=>{
 let editId=null,nextTouched=false;
 function openItem(it){editId=it?it.id:null;nextTouched=!!it;$('fi-title').textContent=it?'Upravit zařízení':'Nové zařízení';
  const v=it||{cat:'elektro',branch:'CZ',interval:12};
- $('f-kind').value=v.kind||'';$('f-name').value=v.name||'';$('f-cat').value=v.cat||'elektro';$('f-branch').value=v.branch||'CZ';
+ $('f-kind').value=v.kind||'';$('f-name').value=v.name||'';$('f-cat').value=v.cat||'elektro';
  $('f-place').value=v.place||'';$('f-int').value=v.interval||12;$('f-last').value=v.last||'';$('f-next').value=v.next||'';
  $('f-sup').value=v.supplier||'';$('f-tech').value=v.tech||'';$('f-con').value=v.contact||'';$('f-note').value=v.note||'';
  $('dItem').showModal()}
@@ -356,7 +351,7 @@ $('add').addEventListener('click',()=>openItem(null));
 $('fItem').addEventListener('submit',async e=>{
  if(e.submitter?.value!=='ok')return;e.preventDefault();
  if(!$('f-kind').value.trim()||!$('f-name').value.trim()){msg('Vyplňte typ úkonu a zařízení.');return}
- const v={kind:$('f-kind').value.trim(),name:$('f-name').value.trim(),cat:$('f-cat').value,branch:$('f-branch').value,place:$('f-place').value.trim(),
+ const v={kind:$('f-kind').value.trim(),name:$('f-name').value.trim(),cat:$('f-cat').value,place:$('f-place').value.trim(),
   interval:Number($('f-int').value)||12,last:$('f-last').value,next:$('f-next').value||addM($('f-last').value,$('f-int').value),
   supplier:$('f-sup').value.trim(),tech:$('f-tech').value.trim(),contact:$('f-con').value.trim(),note:$('f-note').value.trim()};
  $('f-save').disabled=true;
@@ -397,7 +392,7 @@ async function openDet(id){const it=items.find(x=>x.id===id);if(!it)return;cur=i
  $('d-title').textContent=it.name;$('d-sub').textContent=it.kind+' · '+(CATS[it.cat]||'');
  const [cl,lb]=label(it);
  const rows=[['Stav',`<span class="pill ${cl}">${lb}</span>`],['Příští termín','<b>'+fmt(it.next)+'</b>'],['Poslední',fmt(it.last)],['Interval',esc(it.interval)+' měsíců'],
-  ['Firma',esc(BR[it.branch]||'')],['Umístění',esc(it.place)],['Dodavatel',esc(it.supplier)],['Revizní technik',esc(it.tech)],['Kontakt',esc(it.contact)],
+  ['Umístění',esc(it.place)],['Dodavatel',esc(it.supplier)],['Revizní technik',esc(it.tech)],['Kontakt',esc(it.contact)],
   ['Poslední zpráva',it.doc?`<a href="${esc(it.doc.url)}" target="_blank" rel="noopener">${esc(it.doc.name)}</a>`:''],['Poznámka',esc(it.note)],['Naposledy upravil(a)',esc(it.modBy)]];
  $('d-kv').innerHTML=rows.filter(r=>r[1]).map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
  delArm=false;$('d-del').textContent='Smazat';
