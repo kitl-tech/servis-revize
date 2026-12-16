@@ -104,6 +104,7 @@ td .act{min-height:36px;padding:0 10px;font-size:14px}
 <section id="app" hidden>
   <div class="tools">
     <input id="q" type="search" placeholder="Hledat zařízení, umístění, dodavatele…" aria-label="Hledat">
+    <button class="ghost" id="mine" aria-pressed="false">Jen moje</button>
     <button class="ghost" id="csv">Export CSV</button>
     <button class="pri" id="add">+ Přidat zařízení</button>
   </div>
@@ -116,7 +117,7 @@ td .act{min-height:36px;padding:0 10px;font-size:14px}
     <button class="pri" id="tplgo">Vytvořit vybrané</button>
   </div>
   <div class="scroll" id="tblwrap" hidden>
-    <table class="stack"><thead><tr><th>Stav</th><th>Zařízení / úkon</th><th>Umístění</th><th>Příští termín</th><th>Poslední</th><th>Dodavatel / technik</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <table class="stack"><thead><tr><th>Stav</th><th>Zařízení / úkon</th><th>Umístění</th><th>Příští termín</th><th>Poslední</th><th>Dodavatel / technik</th><th>Odpovídá</th><th></th></tr></thead><tbody id="rows"></tbody></table>
   </div>
   <p id="none" class="note" hidden>Filtru nic neodpovídá.</p>
 </section>
@@ -137,6 +138,12 @@ dialog::backdrop{background:#0d1c2499}
 .hist li{background:var(--card);border-radius:8px;padding:10px 12px;border-left:4px solid var(--ok)}
 .x{border:0;font-size:24px;padding:0 10px}
 .del{border-color:var(--mag);color:var(--mag)}
+.pp{position:relative}
+.pp ul{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--card);border:1.5px solid var(--line);border-radius:8px;list-style:none;margin:4px 0 0;padding:4px;max-height:260px;overflow:auto;box-shadow:0 8px 24px #0003}
+.pp li{padding:8px 10px;border-radius:6px;cursor:pointer}
+.pp li:hover,.pp li[aria-selected=true]{background:var(--hov)}
+.pp li small{display:block;color:var(--mute);font-size:13px}
+.tools button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
 <dialog id="dItem"><form method="dialog" id="fItem">
   <div class="dh"><h2 id="fi-title">Nové zařízení</h2><button class="x" value="cancel" aria-label="Zavřít">×</button></div>
@@ -145,6 +152,9 @@ dialog::backdrop{background:#0d1c2499}
     <datalist id="kinds"></datalist>
     <label>Zařízení / předmět<input id="f-name" placeholder="např. Rozvaděč RH1, kompresor Atlas Copco"></label>
     <label>Oblast<select id="f-cat"><option value="revize">Revize</option><option value="servis">Servis</option></select></label>
+    <div><label for="f-owner">Odpovědná osoba</label>
+    <div class="pp"><input id="f-owner" autocomplete="off" placeholder="Začněte psát jméno nebo e-mail…" role="combobox" aria-expanded="false" aria-controls="pp-list" aria-autocomplete="list" style="margin-top:4px"><ul id="pp-list" role="listbox" hidden></ul></div>
+    <p class="note" style="margin:4px 0 0">Dostane e-mail, když se termín blíží nebo už uplynul.</p></div>
     <label>Umístění<input id="f-place" placeholder="např. Sklad 2, kotelna, budova A"></label>
     <div class="g2">
       <label>Interval (měsíce)<input id="f-int" type="number" min="1" max="120" value="12"></label>
@@ -197,7 +207,7 @@ dialog::backdrop{background:#0d1c2499}
 {
 const C=Object.assign({soonDays:30},window.APP_CONFIG||{});
 const G='https://graph.microsoft.com/v1.0';
-const SC_RW=['Sites.ReadWrite.All'],SC_MANAGE=['Sites.Manage.All'];
+const SC_RW=['Sites.ReadWrite.All'],SC_MANAGE=['Sites.Manage.All'],SC_USERS=['User.ReadBasic.All'];
 const CATS={revize:'Revize',servis:'Servis'};
 const normCat=c=>c==='servis'?'servis':'revize';
 const BR={CZ:'Kitl CZ',DE:'Kitl GmbH Zittau'};
@@ -216,7 +226,7 @@ const PRESETS=[
  ['servis','Servis VZT / klimatizace',12],
  ['revize','Kontrola skladových regálů',12],
  ['revize','Revize zdvihacího zařízení / VZV',12]];
-const ITEM_COLS=[['RvKind','Typ úkonu'],['RvArea','Oblast'],['RvBranch','Firma'],['RvPlace','Umístění'],['RvInterval','Interval (měsíce)','num'],['RvLast','Poslední provedení'],['RvNext','Příští termín'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvContact','Kontakt'],['RvNote','Poznámka','multi'],['RvDocUrl','Poslední zpráva - odkaz'],['RvDocName','Poslední zpráva - název']];
+const ITEM_COLS=[['RvKind','Typ úkonu'],['RvArea','Oblast'],['RvBranch','Firma'],['RvPlace','Umístění'],['RvInterval','Interval (měsíce)','num'],['RvLast','Poslední provedení'],['RvNext','Příští termín'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvContact','Kontakt'],['RvNote','Poznámka','multi'],['RvOwnerName','Odpovědná osoba'],['RvOwnerMail','Odpovědná osoba - e-mail'],['RvDocUrl','Poslední zpráva - odkaz'],['RvDocName','Poslední zpráva - název']];
 const REC_COLS=[['RvItem','Položka (ID)'],['RvDate','Datum provedení'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvNote','Výsledek','multi'],['RvDocUrl','Zpráva - odkaz'],['RvDocName','Zpráva - název']];
 
 const $=i=>document.getElementById(i);
@@ -270,15 +280,18 @@ async function all(url){const out=[];while(url){const r=await g(url,{headers:{Pr
 
 /* ---------- SharePoint ---------- */
 const colDef=([name,displayName,t])=>t==='num'?{name,displayName,number:{}}:{name,displayName,text:t==='multi'?{allowMultipleLines:true}:{}};
+async function ensureCols(id,cols){
+ const have=new Set((await g(`/sites/${siteId}/lists/${id}/columns?$select=name`)).value.map(c=>c.name));
+ for(const c of cols.filter(c=>!have.has(c[0])))await g(`/sites/${siteId}/lists/${id}/columns`,{method:'POST',scopes:SC_MANAGE,body:colDef(c)})}
 async function findList(name){try{return (await g(`/sites/${siteId}/lists/${encodeURIComponent(name)}?$select=id`)).id}catch(e){if(e.status===404)return '';throw e}}
 async function createLists(){
  if(!listId)listId=(await g(`/sites/${siteId}/lists`,{method:'POST',scopes:SC_MANAGE,body:{displayName:C.itemsList,columns:ITEM_COLS.map(colDef),list:{template:'genericList'}}})).id;
  if(!recListId)recListId=(await g(`/sites/${siteId}/lists`,{method:'POST',scopes:SC_MANAGE,body:{displayName:C.recordsList,columns:REC_COLS.map(colDef),list:{template:'genericList'}}})).id;
 }
 const fromItem=x=>{const f=x.fields||{};return{id:String(x.id),name:f.Title||'',kind:f.RvKind||'',cat:normCat(f.RvArea),branch:f.RvBranch||'CZ',place:f.RvPlace||'',interval:Number(f.RvInterval)||12,
- last:f.RvLast||'',next:f.RvNext||'',supplier:f.RvSupplier||'',tech:f.RvTech||'',contact:f.RvContact||'',note:f.RvNote||'',
+ last:f.RvLast||'',next:f.RvNext||'',supplier:f.RvSupplier||'',tech:f.RvTech||'',contact:f.RvContact||'',ownerName:f.RvOwnerName||'',ownerMail:(f.RvOwnerMail||'').toLowerCase(),note:f.RvNote||'',
  doc:safeUrl(f.RvDocUrl)?{url:f.RvDocUrl,name:f.RvDocName||'Revizní zpráva'}:null,modBy:x.lastModifiedBy?.user?.displayName||''}};
-const toFields=v=>({Title:v.name,RvKind:v.kind,RvArea:v.cat,RvBranch:v.branch,RvPlace:v.place,RvInterval:Number(v.interval)||12,RvLast:v.last,RvNext:v.next,RvSupplier:v.supplier,RvTech:v.tech,RvContact:v.contact,RvNote:v.note});
+const toFields=v=>({Title:v.name,RvKind:v.kind,RvArea:v.cat,RvBranch:v.branch,RvPlace:v.place,RvInterval:Number(v.interval)||12,RvLast:v.last,RvNext:v.next,RvSupplier:v.supplier,RvTech:v.tech,RvContact:v.contact,RvOwnerName:v.ownerName||'',RvOwnerMail:v.ownerMail||'',RvNote:v.note});
 async function loadItems(){const r=await all(`/sites/${siteId}/lists/${listId}/items?$expand=fields&$top=500`);items=r.map(fromItem);render()}
 async function upload(file,itemId){
  const name=(file.name||'zprava.pdf').replace(/[\\/:*?"<>|#%~&{}]+/g,'_').slice(-120);
@@ -293,12 +306,12 @@ async function upload(file,itemId){
 }
 
 /* ---------- stav a vykreslení ---------- */
-let items=[],cur=null,st='',cat='';
+let items=[],cur=null,st='',cat='',mine=false,myMail='';
 function status(it){if(!okDate(it.next))return 'none';const n=days(it.next);return n<0?'over':n<=C.soonDays?'soon':'ok'}
 function label(it){const s=status(it);if(s==='none')return ['p-none','Doplnit'];const n=days(it.next);
  if(s==='over')return ['p-over',`${-n} d po termínu`];if(s==='soon')return ['p-soon',n===0?'Dnes':`za ${n} d`];return ['p-ok','V pořádku']}
 function filtered(){const q=$('q').value.trim().toLowerCase();
- return items.filter(it=>(!cat||it.cat===cat)&&(!st||status(it)===st)&&(!q||[it.name,it.kind,it.place,it.supplier,it.tech].join(' ').toLowerCase().includes(q)))
+ return items.filter(it=>(!mine||it.ownerMail===myMail)&&(!cat||it.cat===cat)&&(!st||status(it)===st)&&(!q||[it.name,it.kind,it.place,it.supplier,it.tech,it.ownerName].join(' ').toLowerCase().includes(q)))
   .sort((a,b)=>(okDate(a.next)?a.next:'0000')<(okDate(b.next)?b.next:'0000')?-1:1)}
 function render(){
  const c={over:0,soon:0,ok:0,none:0};items.forEach(it=>c[status(it)]++);
@@ -316,6 +329,7 @@ function render(){
   <td>${esc(it.place)}</td>
   <td><b>${fmt(it.next)}</b></td><td>${fmt(it.last)}</td>
   <td>${esc(it.supplier)}<div class="sub">${esc(it.tech)}</div></td>
+  <td>${esc(it.ownerName)}</td>
   <td><button class="ghost act" data-rec="${esc(it.id)}">Hotovo</button></td></tr>`}).join('');
 }
 
@@ -330,11 +344,30 @@ $('rows').addEventListener('click',e=>{const r=e.target.closest('[data-rec]');if
 
 /* ---------- export ---------- */
 $('csv').addEventListener('click',()=>{
- const H=['Stav','Zařízení','Typ úkonu','Oblast','Umístění','Interval (měsíce)','Poslední provedení','Příští termín','Dodavatel','Revizní technik','Kontakt','Poznámka'];
+ const H=['Stav','Zařízení','Typ úkonu','Oblast','Umístění','Interval (měsíce)','Poslední provedení','Příští termín','Dodavatel','Revizní technik','Kontakt','Odpovědná osoba','Poznámka'];
  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const rows=filtered().map(it=>[label(it)[1],it.name,it.kind,CATS[it.cat]||'',it.place,it.interval,fmt(it.last),fmt(it.next),it.supplier,it.tech,it.contact,it.note]);
+ const rows=filtered().map(it=>[label(it)[1],it.name,it.kind,CATS[it.cat]||'',it.place,it.interval,fmt(it.last),fmt(it.next),it.supplier,it.tech,it.contact,it.ownerName,it.note]);
  const blob=new Blob(['\ufeff'+[H,...rows].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`revize-${today()}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
+
+/* ---------- výběr osoby z adresáře M365 ---------- */
+let owner=null,ppT=0,ppSeq=0,ppRes=[],ppIdx=-1;
+const ppList=$('pp-list'),ppIn=$('f-owner');
+function ppClose(){ppList.hidden=true;ppIn.setAttribute('aria-expanded','false');ppIdx=-1}
+function ppShow(){ppList.innerHTML=ppRes.length?ppRes.map((u,i)=>`<li role="option" id="pp${i}" data-i="${i}" aria-selected="${i===ppIdx}">${esc(u.displayName)}<small>${esc(u.mail)}</small></li>`).join(''):'<li class="note">Nikdo nenalezen</li>';
+ ppList.hidden=false;ppIn.setAttribute('aria-expanded','true')}
+async function searchUsers(q){const t=q.replace(/["\\]/g,'');
+ const r=await g(`/users?$search=${encodeURIComponent(`"displayName:${t}" OR "mail:${t}"`)}&$select=displayName,mail,userPrincipalName&$top=8`,{headers:{ConsistencyLevel:'eventual'},scopes:SC_USERS});
+ return r.value.filter(u=>u.mail).map(u=>({displayName:u.displayName||u.mail,mail:u.mail.toLowerCase()}))}
+ppIn.addEventListener('input',()=>{owner=null;clearTimeout(ppT);const q=ppIn.value.trim();if(q.length<2){ppClose();return}
+ ppT=setTimeout(async()=>{const n=++ppSeq;try{const r=await searchUsers(q);if(n!==ppSeq)return;ppRes=r;ppIdx=-1;ppShow()}catch(err){if(n===ppSeq){ppRes=[];ppList.innerHTML='';const li=document.createElement('li');li.className='note';li.textContent='Hledání se nepovedlo: '+err.message;ppList.append(li);ppList.hidden=false}}},250)});
+function ppPick(i){const u=ppRes[i];if(!u)return;owner={name:u.displayName,mail:u.mail};ppIn.value=u.displayName;ppClose()}
+ppList.addEventListener('mousedown',e=>{const li=e.target.closest('li[data-i]');if(li){e.preventDefault();ppPick(+li.dataset.i)}});
+ppIn.addEventListener('keydown',e=>{if(ppList.hidden)return;
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();ppIdx=(ppIdx+(e.key==='ArrowDown'?1:-1)+ppRes.length)%Math.max(1,ppRes.length);ppShow()}
+ else if(e.key==='Enter'&&ppIdx>=0){e.preventDefault();ppPick(ppIdx)}else if(e.key==='Escape'){e.preventDefault();ppClose()}});
+ppIn.addEventListener('blur',()=>setTimeout(ppClose,150));
+$('mine').addEventListener('click',()=>{mine=!mine;$('mine').setAttribute('aria-pressed',mine);render()});
 
 /* ---------- formulář zařízení ---------- */
 let editId=null,nextTouched=false;
@@ -343,6 +376,7 @@ function openItem(it){editId=it?it.id:null;nextTouched=!!it;$('fi-title').textCo
  $('f-kind').value=v.kind||'';$('f-name').value=v.name||'';$('f-cat').value=normCat(v.cat);
  $('f-place').value=v.place||'';$('f-int').value=v.interval||12;$('f-last').value=v.last||'';$('f-next').value=v.next||'';
  $('f-sup').value=v.supplier||'';$('f-tech').value=v.tech||'';$('f-con').value=v.contact||'';$('f-note').value=v.note||'';
+ owner=it?(it.ownerMail?{name:it.ownerName,mail:it.ownerMail}:null):(myMail?{name:acct?.name||myMail,mail:myMail}:null);$('f-owner').value=owner?owner.name:'';ppClose();
  $('dItem').showModal()}
 const recalc=()=>{if(!nextTouched)$('f-next').value=addM($('f-last').value,$('f-int').value)};
 $('f-last').addEventListener('input',()=>{nextTouched=false;recalc()});$('f-int').addEventListener('input',()=>{nextTouched=false;recalc()});
@@ -354,7 +388,8 @@ $('fItem').addEventListener('submit',async e=>{
  if(!$('f-kind').value.trim()||!$('f-name').value.trim()){msg('Vyplňte typ úkonu a zařízení.');return}
  const v={kind:$('f-kind').value.trim(),name:$('f-name').value.trim(),cat:$('f-cat').value,place:$('f-place').value.trim(),
   interval:Number($('f-int').value)||12,last:$('f-last').value,next:$('f-next').value||addM($('f-last').value,$('f-int').value),
-  supplier:$('f-sup').value.trim(),tech:$('f-tech').value.trim(),contact:$('f-con').value.trim(),note:$('f-note').value.trim()};
+  supplier:$('f-sup').value.trim(),tech:$('f-tech').value.trim(),contact:$('f-con').value.trim(),note:$('f-note').value.trim(),ownerName:owner?.name||'',ownerMail:owner?.mail||''};
+ if($('f-owner').value.trim()&&!owner){msg('Odpovědnou osobu vyberte ze seznamu.');$('f-owner').focus();return}
  $('f-save').disabled=true;
  try{
   if(editId){await g(`/sites/${siteId}/lists/${listId}/items/${editId}/fields`,{method:'PATCH',body:toFields(v)});const i=items.findIndex(x=>x.id===editId);if(i>=0)items[i]={...items[i],...v}}
@@ -393,7 +428,7 @@ async function openDet(id){const it=items.find(x=>x.id===id);if(!it)return;cur=i
  $('d-title').textContent=it.name;$('d-sub').textContent=it.kind+' · '+(CATS[it.cat]||'');
  const [cl,lb]=label(it);
  const rows=[['Stav',`<span class="pill ${cl}">${lb}</span>`],['Příští termín','<b>'+fmt(it.next)+'</b>'],['Poslední',fmt(it.last)],['Interval',esc(it.interval)+' měsíců'],
-  ['Umístění',esc(it.place)],['Dodavatel',esc(it.supplier)],['Revizní technik',esc(it.tech)],['Kontakt',esc(it.contact)],
+  ['Umístění',esc(it.place)],['Dodavatel',esc(it.supplier)],['Revizní technik',esc(it.tech)],['Kontakt',esc(it.contact)],['Odpovědná osoba',it.ownerName?esc(it.ownerName)+(it.ownerMail?' <span class="sub">'+esc(it.ownerMail)+'</span>':''):''],
   ['Poslední zpráva',it.doc?`<a href="${esc(it.doc.url)}" target="_blank" rel="noopener">${esc(it.doc.name)}</a>`:''],['Poznámka',esc(it.note)],['Naposledy upravil(a)',esc(it.modBy)]];
  $('d-kv').innerHTML=rows.filter(r=>r[1]).map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
  delArm=false;$('d-del').textContent='Smazat';
@@ -436,6 +471,7 @@ async function openApp(){
  if(!listId||!recListId){
   gate('Evidence ještě není založená','Aplikace si na webu SharePoint vytvoří dva seznamy (zařízení a historii revizí). Založit je může vlastník webu – při prvním kliknutí vás Microsoft požádá o souhlas s oprávněním spravovat seznamy.','Založit seznamy',async()=>{try{await createLists();await openApp()}catch(err){gate('Seznamy se nepodařilo založit',err.message+' – založit je musí vlastník webu '+C.sitePath+'.','Zkusit znovu',openApp)}});
   return}
+ try{await ensureCols(listId,ITEM_COLS)}catch(err){msg('Seznam potřebuje doplnit nové sloupce – otevřete aplikaci jako vlastník webu. ('+err.message+')')}
  await loadItems();lastLoad=Date.now();
  $('gate').hidden=true;$('app').hidden=false;$('dash').hidden=false;
 }
@@ -443,8 +479,8 @@ async function openApp(){
  if(!C.clientId||!C.tenantId){gate('Aplikace není nastavená','Doplňte clientId a tenantId do souboru config.js podle návodu v README.');return}
  if(!window.msal){gate('Nepodařilo se načíst přihlašování','Obnovte stránku.');return}
  try{await initAuth()}catch(err){gate('Přihlášení se nepovedlo',err.message,'Zkusit znovu',()=>location.reload());return}
- if(!acct){gate('Přihlaste se','Evidence revizí a servisu je jen pro zaměstnance. Přihlaste se svým firemním účtem Microsoft 365.','Přihlásit se účtem Microsoft',()=>pca.loginRedirect({scopes:SC_RW}));return}
- $('who').hidden=false;$('uname').textContent=acct.name||acct.username||'';
+ if(!acct){gate('Přihlaste se','Evidence revizí a servisu je jen pro zaměstnance. Přihlaste se svým firemním účtem Microsoft 365.','Přihlásit se účtem Microsoft',()=>pca.loginRedirect({scopes:[...SC_RW,...SC_USERS]}));return}
+ $('who').hidden=false;$('uname').textContent=acct.name||acct.username||'';myMail=(acct.username||'').toLowerCase();
  try{await openApp()}catch(err){gate('Evidenci se nepodařilo načíst',err.status===403?'K webu SharePoint '+C.sitePath+' nemáte přístup. Požádejte správce o přidání mezi členy webu.':err.message,'Zkusit znovu',()=>openApp().catch(e=>gate('Evidenci se nepodařilo načíst',e.message)))}
 })();
 }
