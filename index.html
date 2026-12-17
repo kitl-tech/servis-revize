@@ -2,24 +2,25 @@
 <html lang="cs"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hlídač servisů a revizí - Kitl s.r.o.</title>
-<meta name="theme-color" content="#bfe3ee">
+<meta name="theme-color" content="#f8e4bd">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6f0f3);--sea:light-dark(#bfe3ee,#123847);--card:light-dark(#ffffff,#122b36);--line:light-dark(#dcdfcf,#25424f);--mute:light-dark(#566870,#9db3bc);--brown:light-dark(#a8551b,#e8a066);--mag:light-dark(#d6127e,#ff62b0);--ok:light-dark(#17647f,#86d0e6);--hov:light-dark(#f2f8f9,#173543)}
+:root{color-scheme:light dark;--bg:light-dark(#fef1da,#231b14);--ink:light-dark(#524031,#f3e6d0);--dark:light-dark(#2a2a2a,#fbf3e4);--band:light-dark(#f8e4bd,#2e241b);--sea:light-dark(#f8e4bd,#2e241b);--card:light-dark(#ffffff,#2c231a);--line:light-dark(#dbcfab,#4a3c2e);--mute:light-dark(#7a6656,#c3b19c);--brown:light-dark(#b47a00,#ffd466);--mag:light-dark(#d12023,#ff6b6b);--ok:light-dark(#448212,#8fcf5c);--green:#448212;--yellow:#ffd466;--hov:light-dark(#fff8ea,#352a1f)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Work Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Source Serif 4',Georgia,serif;font-weight:700;line-height:1.1;margin:0;color:var(--dark)}
 button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
-button{cursor:pointer;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;font-weight:600}
-button.pri{background:var(--ink);color:var(--bg)}
+button{cursor:pointer;min-height:44px;padding:0 20px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:600}
+button.pri{background:var(--green);border-color:var(--green);color:#fff}
+button.pri:hover{background:#3a6f0f}
 button.ghost{border-color:var(--line)}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
-input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card)}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card)}
 label{display:block;font-size:14px;font-weight:600;color:var(--mute)}
 label>input,label>select,label>textarea{margin-top:4px;font-weight:400}
 a{color:var(--ok)}
@@ -28,27 +29,27 @@ a{color:var(--ok)}
 [hidden]{display:none!important}
 .note{font-size:13px;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12px 14px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 
-header{background:var(--sea);padding:20px 0 26px}
+header{background:var(--band);padding:20px 0 26px;border-bottom:1px solid var(--line)}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .top h1{font-size:clamp(32px,5vw,48px)}
 .who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
 .who button{min-height:40px;border-color:var(--ink)}
 .lead{margin:6px 0 18px;color:var(--mute);max-width:70ch}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.stat{background:var(--bg);border-radius:10px;padding:12px 14px;border:0;text-align:start;min-height:0;font-weight:400;display:block}
-.stat b{display:block;font-size:clamp(28px,4.5vw,44px);font-weight:800;line-height:1.1}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:14px}
+.stat{background:var(--card);border-radius:16px;padding:12px 16px;border:1px solid var(--line);text-align:start;min-height:0;font-weight:400;display:block}
+.stat b{display:block;font-family:'Source Serif 4',Georgia,serif;font-size:clamp(28px,4.5vw,44px);font-weight:700;line-height:1.1;color:var(--dark)}
 .stat span{font-size:14px;color:var(--mute)}
 .stat.over b{color:var(--mag)}.stat.soon b{color:var(--brown)}.stat.ok b{color:var(--ok)}
-.stat[aria-pressed=true]{outline:3px solid var(--ink)}
-@media(max-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat[aria-pressed=true]{outline:3px solid var(--green);outline-offset:-1px}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat.all{grid-column:1/-1}}
 .cal{margin-top:16px;background:var(--bg);border-radius:10px;padding:12px 14px}
 .cal h2{font-size:15px;margin-bottom:8px}
 .bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:90px}
 .bar{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:12px}
-.bar i{display:block;background:var(--ok);border-radius:3px 3px 0 0;min-height:2px}
-.bar.now i{background:var(--brown)}
+.bar i{display:block;background:var(--green);border-radius:3px 3px 0 0;min-height:2px}
+.bar.now i{background:var(--yellow)}
 .bar small{display:block;color:var(--mute);font-size:12px;margin-top:3px}
 .bar em{font-style:normal;font-weight:600}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
@@ -58,6 +59,7 @@ header{background:var(--sea);padding:20px 0 26px}
     <div class="who" id="who" hidden><span id="uname"></span><button id="reload" class="ghost" title="Načíst znovu">↻ Obnovit</button><button id="logout" class="ghost">Odhlásit</button></div></div>
   <div id="dash" hidden>
   <div class="stats">
+    <button class="stat all" data-st="" aria-pressed="true"><b id="s-all">–</b><span>Vše</span></button>
     <button class="stat over" data-st="over" aria-pressed="false"><b id="s-over">–</b><span>Po termínu</span></button>
     <button class="stat soon" data-st="soon" aria-pressed="false"><b id="s-soon">–</b><span id="s-soon-l">Do 30 dní</span></button>
     <button class="stat ok" data-st="ok" aria-pressed="false"><b id="s-ok">–</b><span>V pořádku</span></button>
@@ -77,15 +79,15 @@ main{padding:22px 0 60px}
 .tools select{width:auto;flex:0 1 200px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .chips button{border-color:var(--line);font-weight:600;border-radius:999px}
-.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden}
+.chips button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
 th{text-align:start;font-size:13px;color:var(--mute);font-weight:600;padding:10px 12px;border-bottom:1.5px solid var(--line)}
 td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 tbody tr{cursor:pointer}
 tbody tr:hover{background:var(--hov)}
 .nm{font-weight:700}.sub{font-size:14px;color:var(--mute)}
 .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
-.p-over{background:var(--mag);color:#fff}.p-soon{background:var(--brown);color:#fff}.p-ok{background:var(--sea);color:var(--ink)}.p-none{border:1.5px dashed var(--mute);color:var(--mute)}
+.p-over{background:#d12023;color:#fff}.p-soon{background:var(--yellow);color:#443322}.p-ok{background:light-dark(#e4f0d6,#2f4a1c);color:var(--ok)}.p-none{border:1.5px dashed var(--mute);color:var(--mute)}
 td .act{min-height:36px;padding:0 10px;font-size:14px}
 .empty{background:var(--card);border-radius:10px;padding:24px;border:1.5px dashed var(--line)}
 .empty h2{font-size:24px;margin-bottom:6px}
@@ -127,8 +129,8 @@ input.bad,select.bad{border-color:var(--mag);outline:2px solid var(--mag)}
 </main>
 
 <style>
-dialog{border:0;border-radius:14px;padding:0;width:min(720px,94vw);max-height:92vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
-dialog::backdrop{background:#0d1c2499}
+dialog{border:0;border-radius:20px;padding:0;width:min(720px,94vw);max-height:92vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#2a1f1499}
 .dh{background:var(--sea);padding:16px 20px;display:flex;justify-content:space-between;gap:10px;align-items:start}
 .dh h2{font-size:26px}
 .db{padding:18px 20px;display:grid;gap:14px}
@@ -138,7 +140,7 @@ dialog::backdrop{background:#0d1c2499}
 .kv{display:grid;grid-template-columns:10em minmax(0,1fr);gap:4px 12px;margin:0}
 .kv dt{color:var(--mute);font-size:14px}.kv dd{margin:0;overflow-wrap:anywhere}
 .hist{list-style:none;padding:0;margin:0;display:grid;gap:8px}
-.hist li{background:var(--card);border-radius:8px;padding:10px 12px;border-left:4px solid var(--ok)}
+.hist li{background:var(--card);border-radius:12px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--green)}
 .x{border:0;font-size:24px;padding:0 10px}
 .del{border-color:var(--mag);color:var(--mag)}
 .pp{position:relative}
@@ -146,7 +148,7 @@ dialog::backdrop{background:#0d1c2499}
 .pp li{padding:8px 10px;border-radius:6px;cursor:pointer}
 .pp li:hover,.pp li[aria-selected=true]{background:var(--hov)}
 .pp li small{display:block;color:var(--mute);font-size:13px}
-.tools button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tools button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
 </style>
 <dialog id="dItem"><form method="dialog" id="fItem">
   <div class="dh"><h2 id="fi-title">Nové zařízení</h2><button class="x" value="cancel" aria-label="Zavřít">×</button></div>
@@ -317,7 +319,7 @@ function filtered(){const q=$('q').value.trim().toLowerCase();
   .sort((a,b)=>(okDate(a.next)?a.next:'0000')<(okDate(b.next)?b.next:'0000')?-1:1)}
 function render(){
  const c={over:0,soon:0,ok:0,none:0};items.forEach(it=>c[status(it)]++);
- for(const k in c)$('s-'+k).textContent=c[k];
+ for(const k in c)$('s-'+k).textContent=c[k];$('s-all').textContent=items.length;
  $('s-soon-l').textContent=`Do ${C.soonDays} dní`;
  const t=new Date(),mon=[];for(let i=0;i<12;i++){const d=new Date(t.getFullYear(),t.getMonth()+i,1);mon.push({k:d.getFullYear()+'-'+pad(d.getMonth()+1),l:d.toLocaleDateString('cs-CZ',{month:'short'}),n:0})}
  items.forEach(it=>{if(okDate(it.next)){const m=mon.find(x=>x.k===it.next.slice(0,7));if(m)m.n++}});
@@ -338,7 +340,7 @@ function render(){
 /* ---------- filtry ---------- */
 $('chips').innerHTML=[['','Vše'],...Object.entries(CATS)].map(([k,v])=>`<button data-cat="${k}" aria-pressed="${k===''}">${v}</button>`).join('');
 $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.cat;for(const x of $('chips').children)x.setAttribute('aria-pressed',x===b);render()});
-document.querySelectorAll('.stat').forEach(b=>b.addEventListener('click',()=>{st=st===b.dataset.st?'':b.dataset.st;document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-pressed',x.dataset.st===st));render()}));
+document.querySelectorAll('.stat').forEach(b=>b.addEventListener('click',()=>{st=b.dataset.st&&st!==b.dataset.st?b.dataset.st:'';document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-pressed',x.dataset.st===st));render()}));
 $('q').addEventListener('input',render);
 $('tpl').innerHTML=PRESETS.map((p,i)=>`<label><input type="checkbox" value="${i}">${esc(p[1])} <span class="note">· ${p[2]} m</span></label>`).join('');
 $('rows').addEventListener('click',e=>{const r=e.target.closest('[data-rec]');if(r){e.stopPropagation();openRec(r.dataset.rec);return}const tr=e.target.closest('tr');if(tr)openDet(tr.dataset.id)});
