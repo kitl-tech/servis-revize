@@ -178,21 +178,23 @@ dialog::backdrop{background:#2a1f1499}
 </form></dialog>
 
 <dialog id="dRec"><form method="dialog" id="fRec">
-  <div class="dh"><h2>Zaznamenat provedení</h2><button class="x" value="cancel" aria-label="Zavřít">×</button></div>
+  <div class="dh"><h2 id="r-title">Zaznamenat provedení</h2><button class="x" value="cancel" aria-label="Zavřít">×</button></div>
   <div class="db">
     <p id="r-what" class="nm" style="margin:0"></p>
     <div class="g2">
       <label>Datum provedení<input id="r-date" type="date"></label>
       <label>Příští termín<input id="r-next" type="date"></label>
     </div>
+    <p class="note" style="margin:-8px 0 0">Příští termín se u zařízení změní jen tehdy, když je tento záznam nejnovější. Můžete tak doplnit i starší zapomenutou revizi.</p>
     <div class="g2">
       <label>Dodavatel<input id="r-sup"></label>
       <label>Revizní technik<input id="r-tech"></label>
     </div>
     <label>Výsledek / závady<textarea id="r-note" rows="3" placeholder="např. bez závad; vyměněn 1 hasicí přístroj"></textarea></label>
     <label>Revizní zpráva (PDF nebo fotka)<input id="r-file" type="file" accept="application/pdf,image/*"></label>
+    <p class="note" id="r-cur" hidden style="margin:-8px 0 0"></p>
   </div>
-  <div class="df"><button class="ghost" value="cancel">Zrušit</button><button class="pri" id="r-save" value="ok">Uložit záznam</button></div>
+  <div class="df"><button type="button" class="ghost del" id="r-del" hidden>Smazat záznam</button><button class="ghost" value="cancel">Zrušit</button><button class="pri" id="r-save" value="ok">Uložit záznam</button></div>
 </form></dialog>
 
 <dialog id="dDet">
@@ -408,11 +410,35 @@ $('fItem').addEventListener('submit',async e=>{
  catch(err){msg('Uložení se nepovedlo: '+err.message)}
  finally{$('f-save').disabled=false}});
 
-/* ---------- záznam provedení ---------- */
-let recFor=null;
-function openRec(id){const it=items.find(x=>x.id===id);if(!it)return;recFor=id;
- $('r-what').textContent=it.name+' – '+it.kind;$('r-date').value=today();$('r-next').value=addM(today(),it.interval);
- $('r-sup').value=it.supplier||'';$('r-tech').value=it.tech||'';$('r-note').value='';$('r-file').value='';
+/* ---------- záznam provedení a historie ---------- */
+const recUrl=id=>`/sites/${siteId}/lists/${recListId}/items?$expand=fields&$top=500&$filter=fields/RvItem eq '${encodeURIComponent(id)}'`;
+async function loadRecs(id){const r=await all(recUrl(id));return r.map(x=>({...x.fields,id:String(x.id),by:x.createdBy?.user?.displayName||''})).sort((a,b)=>(a.RvDate||'')<(b.RvDate||'')?1:-1)}
+// Srovná poslední/příští termín a poslední zprávu zařízení podle historie.
+async function syncItem(it,hint={}){
+ const recs=await loadRecs(it.id);const top=recs.find(r=>okDate(r.RvDate));const upd={};
+ if(top){
+  const reset=top.RvDate>(it.last||'')||(hint.prevDate&&hint.prevDate===it.last);
+  if(reset&&top.RvDate!==it.last){upd.RvLast=top.RvDate;upd.RvNext=hint.date===top.RvDate&&okDate(hint.next)?hint.next:addM(top.RvDate,it.interval)}
+  else if(hint.date&&hint.date===top.RvDate&&top.RvDate===it.last&&okDate(hint.next)&&hint.next!==it.next)upd.RvNext=hint.next;
+  if(hint.date&&hint.date===top.RvDate&&(upd.RvLast||top.RvDate===it.last)){if(hint.sup!==undefined&&hint.sup!==it.supplier)upd.RvSupplier=hint.sup;if(hint.tech!==undefined&&hint.tech!==it.tech)upd.RvTech=hint.tech}
+ }
+ const d=recs.find(r=>safeUrl(r.RvDocUrl));const du=d?d.RvDocUrl:'';
+ if(recs.length&&du!==(it.doc?.url||'')){upd.RvDocUrl=du;upd.RvDocName=d?d.RvDocName||'':''}
+ if(Object.keys(upd).length){
+  await g(`/sites/${siteId}/lists/${listId}/items/${it.id}/fields`,{method:'PATCH',body:upd});
+  if('RvLast' in upd)it.last=upd.RvLast;if('RvNext' in upd)it.next=upd.RvNext;if('RvSupplier' in upd)it.supplier=upd.RvSupplier;if('RvTech' in upd)it.tech=upd.RvTech;
+  if('RvDocUrl' in upd)it.doc=du?{url:du,name:upd.RvDocName||'Revizní zpráva'}:null;
+  render()}
+ return recs}
+
+let recFor=null,recEdit=null,recBack=false,recDelArm=false;
+function openRec(id,rec,back){const it=items.find(x=>x.id===id);if(!it)return;recFor=id;recEdit=rec||null;recBack=!!(back||rec);
+ $('r-title').textContent=rec?'Upravit záznam':'Zaznamenat provedení';
+ const date=okDate(rec?.RvDate)?rec.RvDate:today();
+ $('r-what').textContent=it.name+' – '+it.kind;$('r-date').value=date;$('r-next').value=rec&&date===it.last?it.next:addM(date,it.interval);
+ $('r-sup').value=rec?rec.RvSupplier||'':it.supplier||'';$('r-tech').value=rec?rec.RvTech||'':it.tech||'';$('r-note').value=rec?.RvNote||'';$('r-file').value='';
+ const hasDoc=rec&&safeUrl(rec.RvDocUrl);$('r-cur').hidden=!hasDoc;$('r-cur').textContent=hasDoc?`Přiložená zpráva: ${rec.RvDocName||'soubor'}. Nahráním nového souboru ji nahradíte.`:'';
+ $('r-del').hidden=!rec;recDelArm=false;$('r-del').textContent='Smazat záznam';
  if($('dDet').open)$('dDet').close();$('dRec').showModal()}
 $('r-date').addEventListener('input',()=>{const it=items.find(x=>x.id===recFor);if(it)$('r-next').value=addM($('r-date').value,it.interval)});
 $('fRec').addEventListener('submit',async e=>{
@@ -423,41 +449,51 @@ $('fRec').addEventListener('submit',async e=>{
   let doc=null;const f=$('r-file').files[0];
   if(f){b.textContent='Nahrávám zprávu…';const r=await upload(f,it.id);if(safeUrl(r?.webUrl))doc={url:r.webUrl,name:r.name||f.name}}
   b.textContent='Ukládám…';
-  const sup=$('r-sup').value.trim(),tech=$('r-tech').value.trim(),next=$('r-next').value||addM(date,it.interval);
-  await g(`/sites/${siteId}/lists/${recListId}/items`,{method:'POST',body:{fields:{Title:`${date} ${it.kind}`.slice(0,250),RvItem:it.id,RvDate:date,RvSupplier:sup,RvTech:tech,RvNote:$('r-note').value.trim(),RvDocUrl:doc?.url||'',RvDocName:doc?.name||''}}});
-  const upd={RvLast:date,RvNext:next,RvSupplier:sup,RvTech:tech};if(doc){upd.RvDocUrl=doc.url;upd.RvDocName=doc.name}
-  await g(`/sites/${siteId}/lists/${listId}/items/${it.id}/fields`,{method:'PATCH',body:upd});
-  Object.assign(it,{last:date,next,supplier:sup,tech},doc?{doc}:{});
-  render();$('dRec').close();msg('Provedení zaznamenáno.')}
+  const sup=$('r-sup').value.trim(),tech=$('r-tech').value.trim();
+  const fields={Title:`${date} ${it.kind}`.slice(0,250),RvItem:it.id,RvDate:date,RvSupplier:sup,RvTech:tech,RvNote:$('r-note').value.trim()};
+  if(doc){fields.RvDocUrl=doc.url;fields.RvDocName=doc.name}else if(!recEdit){fields.RvDocUrl='';fields.RvDocName=''}
+  if(recEdit)await g(`/sites/${siteId}/lists/${recListId}/items/${recEdit.id}/fields`,{method:'PATCH',body:fields});
+  else await g(`/sites/${siteId}/lists/${recListId}/items`,{method:'POST',body:{fields}});
+  await syncItem(it,{date,next:$('r-next').value,sup,tech,prevDate:recEdit?.RvDate});
+  render();$('dRec').close();msg(recEdit?'Záznam upraven.':'Provedení zaznamenáno.');if(recBack)openDet(it.id)}
  catch(err){msg('Uložení se nepovedlo: '+err.message)}
  finally{b.disabled=false;b.textContent='Uložit záznam'}});
+$('r-del').addEventListener('click',async()=>{if(!recEdit)return;if(!recDelArm){recDelArm=true;$('r-del').textContent='Opravdu smazat?';return}
+ const it=items.find(x=>x.id===recFor);const b=$('r-del');b.disabled=true;
+ try{await g(`/sites/${siteId}/lists/${recListId}/items/${recEdit.id}`,{method:'DELETE'});
+  if(it)await syncItem(it,{prevDate:recEdit.RvDate});
+  $('dRec').close();msg('Záznam smazán.');if(it)openDet(it.id)}
+ catch(err){msg('Smazání se nepovedlo: '+err.message)}finally{b.disabled=false}});
 
 /* ---------- detail ---------- */
-let delArm=false;
-async function openDet(id){const it=items.find(x=>x.id===id);if(!it)return;cur=it;
- $('d-title').textContent=it.name;$('d-sub').textContent=it.kind+' · '+(CATS[it.cat]||'');
- const [cl,lb]=label(it);
+let delArm=false,detRecs=[];
+function detKV(it){const [cl,lb]=label(it);
  const rows=[['Stav',`<span class="pill ${cl}">${lb}</span>`],['Příští termín','<b>'+fmt(it.next)+'</b>'],['Poslední',fmt(it.last)],['Interval',esc(it.interval)+' měsíců'],
   ['Umístění',esc(it.place)],['Dodavatel',esc(it.supplier)],['Revizní technik',esc(it.tech)],['Kontakt',esc(it.contact)],['Odpovědná osoba',it.ownerName?esc(it.ownerName)+(it.ownerMail?' <span class="sub">'+esc(it.ownerMail)+'</span>':''):''],
   ['Poslední zpráva',it.doc?`<a href="${esc(it.doc.url)}" target="_blank" rel="noopener">${esc(it.doc.name)}</a>`:''],['Poznámka',esc(it.note)],['Naposledy upravil(a)',esc(it.modBy)]];
- $('d-kv').innerHTML=rows.filter(r=>r[1]).map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
- delArm=false;$('d-del').textContent='Smazat';
+ $('d-kv').innerHTML=rows.filter(r=>r[1]).map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}
+async function openDet(id){const it=items.find(x=>x.id===id);if(!it)return;cur=it;
+ $('d-title').textContent=it.name;$('d-sub').textContent=it.kind+' · '+(CATS[it.cat]||'');
+ detKV(it);delArm=false;$('d-del').textContent='Smazat';
  $('d-hist').innerHTML='<li>Načítám…</li>';
  if(!$('dDet').open)$('dDet').showModal();
  try{
-  const r=await all(`/sites/${siteId}/lists/${recListId}/items?$expand=fields&$top=200&$filter=fields/RvItem eq '${encodeURIComponent(id)}'`);
+  let recs=await loadRecs(id);
   if(cur?.id!==id)return;
-  const recs=r.map(x=>({...x.fields,by:x.createdBy?.user?.displayName||''})).sort((a,b)=>(a.RvDate||'')<(b.RvDate||'')?1:-1);
-  $('d-hist').innerHTML=recs.length?recs.map(x=>`<li><b>${fmt(x.RvDate)}</b>${x.RvSupplier||x.RvTech?' · '+esc([x.RvSupplier,x.RvTech].filter(Boolean).join(', ')):''}
+  const top=recs.find(r=>okDate(r.RvDate));
+  if(top&&top.RvDate>(it.last||'')){recs=await syncItem(it);detKV(it)}
+  detRecs=recs;
+  $('d-hist').innerHTML=recs.length?recs.map(x=>`<li><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><div><b>${fmt(x.RvDate)}</b>${x.RvSupplier||x.RvTech?' · '+esc([x.RvSupplier,x.RvTech].filter(Boolean).join(', ')):''}</div><button class="ghost act" data-redit="${esc(x.id)}">Upravit</button></div>
    ${x.RvNote?`<div>${esc(x.RvNote)}</div>`:''}${safeUrl(x.RvDocUrl)?`<div><a href="${esc(x.RvDocUrl)}" target="_blank" rel="noopener">${esc(x.RvDocName||'Revizní zpráva')}</a></div>`:''}
    <div class="sub">Zapsal(a): ${esc(x.by||'—')}</div></li>`).join(''):'<li class="note">Zatím žádný záznam o provedení.</li>'}
  catch(err){$('d-hist').innerHTML='';const li=document.createElement('li');li.className='note';li.textContent='Historii se nepodařilo načíst: '+err.message;$('d-hist').append(li)}}
-$('d-rec').addEventListener('click',()=>cur&&openRec(cur.id));
+$('d-hist').addEventListener('click',e=>{const b=e.target.closest('[data-redit]');if(!b||!cur)return;const r=detRecs.find(x=>x.id===b.dataset.redit);if(r)openRec(cur.id,r)});
+$('d-rec').addEventListener('click',()=>cur&&openRec(cur.id,null,true));
 $('d-edit').addEventListener('click',()=>{if(!cur)return;$('dDet').close();openItem(cur)});
 $('d-del').addEventListener('click',async()=>{if(!cur)return;if(!delArm){delArm=true;$('d-del').textContent='Opravdu smazat?';return}
  const id=cur.id;$('d-del').disabled=true;
  try{await g(`/sites/${siteId}/lists/${listId}/items/${id}`,{method:'DELETE'});items=items.filter(x=>x.id!==id);render();$('dDet').close();msg('Smazáno.');
-  const r=await all(`/sites/${siteId}/lists/${recListId}/items?$expand=fields&$top=200&$filter=fields/RvItem eq '${encodeURIComponent(id)}'`);
+  const r=await all(recUrl(id));
   for(const x of r)await g(`/sites/${siteId}/lists/${recListId}/items/${x.id}`,{method:'DELETE'})}
  catch(err){msg('Smazání se nepovedlo: '+err.message)}finally{$('d-del').disabled=false}});
 
