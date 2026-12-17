@@ -92,7 +92,10 @@ td .act{min-height:36px;padding:0 10px;font-size:14px}
 .tpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 16px;margin:14px 0}
 .tpl label{display:flex;gap:8px;align-items:center;color:var(--ink);font-weight:400;font-size:15px}
 .tpl input{width:20px;min-height:20px}
-#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:9;max-width:90vw}
+#msg{position:fixed;inset:auto auto 20px 50%;margin:0;border:0;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:9;max-width:90vw;font-weight:600}
+.req{color:var(--mag)}
+input.bad,select.bad{border-color:var(--mag);outline:2px solid var(--mag)}
+.err{color:var(--mag);font-size:13px;font-weight:600;margin:4px 0 0}
 </style>
 <main class="wrap">
 <section id="gate" class="gate">
@@ -148,12 +151,11 @@ dialog::backdrop{background:#0d1c2499}
 <dialog id="dItem"><form method="dialog" id="fItem">
   <div class="dh"><h2 id="fi-title">Nové zařízení</h2><button class="x" value="cancel" aria-label="Zavřít">×</button></div>
   <div class="db">
-    <label>Typ úkonu<input id="f-kind" list="kinds" placeholder="např. Revize elektroinstalace"></label>
-    <datalist id="kinds"></datalist>
-    <label>Zařízení / předmět<input id="f-name" placeholder="např. Rozvaděč RH1, kompresor Atlas Copco"></label>
+    <label>Typ úkonu <span class="req">*</span><input id="f-kind" aria-required="true" placeholder="např. Revize elektroinstalace"></label>
+    <label>Zařízení / předmět <span class="req">*</span><input id="f-name" aria-required="true" placeholder="např. Rozvaděč RH1, kompresor Atlas Copco"></label>
     <label>Oblast<select id="f-cat"><option value="revize">Revize</option><option value="servis">Servis</option></select></label>
-    <div><label for="f-owner">Odpovědná osoba</label>
-    <div class="pp"><input id="f-owner" autocomplete="off" placeholder="Začněte psát jméno nebo e-mail…" role="combobox" aria-expanded="false" aria-controls="pp-list" aria-autocomplete="list" style="margin-top:4px"><ul id="pp-list" role="listbox" hidden></ul></div>
+    <div><label for="f-owner">Odpovědná osoba <span class="req">*</span></label>
+    <div class="pp"><input id="f-owner" aria-required="true" autocomplete="off" placeholder="Začněte psát jméno nebo e-mail…" role="combobox" aria-expanded="false" aria-controls="pp-list" aria-autocomplete="list" style="margin-top:4px"><ul id="pp-list" role="listbox" hidden></ul></div>
     <p class="note" style="margin:4px 0 0">Dostane e-mail, když se termín blíží nebo už uplynul.</p></div>
     <label>Umístění<input id="f-place" placeholder="např. Sklad 2, kotelna, budova A"></label>
     <div class="g2">
@@ -199,7 +201,7 @@ dialog::backdrop{background:#0d1c2499}
   </div>
   <div class="df"><button class="ghost del" id="d-del">Smazat</button><button class="ghost" id="d-edit">Upravit</button><button class="pri" id="d-rec">Zaznamenat provedení</button></div>
 </dialog>
-<div id="msg" role="status" hidden></div>
+<div id="msg" role="status" popover="manual"></div>
 
 <script src="config.js"></script>
 <script src="msal-browser.min.js"></script>
@@ -242,7 +244,7 @@ const days=s=>Math.round((parse(s)-parse(today()))/864e5);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const safeUrl=u=>typeof u==='string'&&u.startsWith('https://')?u:'';
 let msgT;
-function msg(t){const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(msgT);msgT=setTimeout(()=>m.hidden=true,4000)}
+function msg(t){const m=$('msg');m.textContent=t;try{m.hidePopover();m.showPopover()}catch{m.style.display='block'}clearTimeout(msgT);msgT=setTimeout(()=>{try{m.hidePopover()}catch{m.style.display='none'}},4000)}
 function gate(title,text,btn,fn){$('gate').hidden=false;$('app').hidden=true;$('dash').hidden=true;$('g-title').textContent=title;$('g-text').textContent=text||'';
  const b=$('g-btn');b.hidden=!btn;if(btn){b.textContent=btn;b.disabled=false;b.onclick=async()=>{b.disabled=true;try{await fn()}finally{b.disabled=false}}}}
 
@@ -338,7 +340,6 @@ $('chips').innerHTML=[['','Vše'],...Object.entries(CATS)].map(([k,v])=>`<button
 $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.cat;for(const x of $('chips').children)x.setAttribute('aria-pressed',x===b);render()});
 document.querySelectorAll('.stat').forEach(b=>b.addEventListener('click',()=>{st=st===b.dataset.st?'':b.dataset.st;document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-pressed',x.dataset.st===st));render()}));
 $('q').addEventListener('input',render);
-$('kinds').innerHTML=PRESETS.map(p=>`<option value="${esc(p[1])}">`).join('');
 $('tpl').innerHTML=PRESETS.map((p,i)=>`<label><input type="checkbox" value="${i}">${esc(p[1])} <span class="note">· ${p[2]} m</span></label>`).join('');
 $('rows').addEventListener('click',e=>{const r=e.target.closest('[data-rec]');if(r){e.stopPropagation();openRec(r.dataset.rec);return}const tr=e.target.closest('tr');if(tr)openDet(tr.dataset.id)});
 
@@ -370,6 +371,7 @@ ppIn.addEventListener('blur',()=>setTimeout(ppClose,150));
 $('mine').addEventListener('click',()=>{mine=!mine;$('mine').setAttribute('aria-pressed',mine);render()});
 
 /* ---------- formulář zařízení ---------- */
+$('fItem').addEventListener('input',e=>{const el=e.target;if(el.classList.contains('bad')){el.classList.remove('bad');el.removeAttribute('aria-invalid');const n=(el.id==='f-owner'?el.parentNode:el).nextElementSibling;if(n?.classList.contains('err'))n.remove()}});
 let editId=null,nextTouched=false;
 function openItem(it){editId=it?it.id:null;nextTouched=!!it;$('fi-title').textContent=it?'Upravit zařízení':'Nové zařízení';
  const v=it||{cat:'revize',branch:'CZ',interval:12};
@@ -377,6 +379,7 @@ function openItem(it){editId=it?it.id:null;nextTouched=!!it;$('fi-title').textCo
  $('f-place').value=v.place||'';$('f-int').value=v.interval||12;$('f-last').value=v.last||'';$('f-next').value=v.next||'';
  $('f-sup').value=v.supplier||'';$('f-tech').value=v.tech||'';$('f-con').value=v.contact||'';$('f-note').value=v.note||'';
  owner=it?(it.ownerMail?{name:it.ownerName,mail:it.ownerMail}:null):(myMail?{name:acct?.name||myMail,mail:myMail}:null);$('f-owner').value=owner?owner.name:'';ppClose();
+ document.querySelectorAll('#fItem .bad').forEach(x=>{x.classList.remove('bad');x.removeAttribute('aria-invalid')});document.querySelectorAll('#fItem .err').forEach(x=>x.remove());
  $('dItem').showModal()}
 const recalc=()=>{if(!nextTouched)$('f-next').value=addM($('f-last').value,$('f-int').value)};
 $('f-last').addEventListener('input',()=>{nextTouched=false;recalc()});$('f-int').addEventListener('input',()=>{nextTouched=false;recalc()});
@@ -385,11 +388,15 @@ $('f-kind').addEventListener('change',()=>{const p=PRESETS.find(p=>p[1]===$('f-k
 $('add').addEventListener('click',()=>openItem(null));
 $('fItem').addEventListener('submit',async e=>{
  if(e.submitter?.value!=='ok')return;e.preventDefault();
- if(!$('f-kind').value.trim()||!$('f-name').value.trim()){msg('Vyplňte typ úkonu a zařízení.');return}
+ const bad=[];document.querySelectorAll('#fItem .bad').forEach(x=>x.classList.remove('bad'));document.querySelectorAll('#fItem .err').forEach(x=>x.remove());
+ const flag=(id,t)=>{const el=$(id);el.classList.add('bad');el.setAttribute('aria-invalid','true');const p=document.createElement('p');p.className='err';p.textContent=t;(id==='f-owner'?el.parentNode:el).after(p);bad.push(el)};
+ if(!$('f-kind').value.trim())flag('f-kind','Vyplňte typ úkonu.');
+ if(!$('f-name').value.trim())flag('f-name','Vyplňte zařízení / předmět.');
+ if(!owner)flag('f-owner',$('f-owner').value.trim()?'Vyberte osobu ze seznamu, který se nabídne při psaní.':'Vyberte odpovědnou osobu.');
+ if(bad.length){bad[0].focus();msg('Doplňte povinná pole označená *.');return}
  const v={kind:$('f-kind').value.trim(),name:$('f-name').value.trim(),cat:$('f-cat').value,place:$('f-place').value.trim(),
   interval:Number($('f-int').value)||12,last:$('f-last').value,next:$('f-next').value||addM($('f-last').value,$('f-int').value),
   supplier:$('f-sup').value.trim(),tech:$('f-tech').value.trim(),contact:$('f-con').value.trim(),note:$('f-note').value.trim(),ownerName:owner?.name||'',ownerMail:owner?.mail||''};
- if($('f-owner').value.trim()&&!owner){msg('Odpovědnou osobu vyberte ze seznamu.');$('f-owner').focus();return}
  $('f-save').disabled=true;
  try{
   if(editId){await g(`/sites/${siteId}/lists/${listId}/items/${editId}/fields`,{method:'PATCH',body:toFields(v)});const i=items.findIndex(x=>x.id===editId);if(i>=0)items[i]={...items[i],...v}}
