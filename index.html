@@ -83,6 +83,15 @@ main{padding:22px 0 60px}
 .chips button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
 table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
 th{text-align:start;font-size:13px;color:var(--mute);font-weight:600;padding:10px 12px;border-bottom:1.5px solid var(--line)}
+th .sort{border:0;background:none;padding:0;min-height:32px;border-radius:6px;font:inherit;font-weight:600;color:inherit;display:inline-flex;gap:4px;align-items:center;text-align:start}
+th .sort i{font-style:normal;opacity:.35;font-size:11px}
+th .sort i::after{content:'↕'}th[aria-sort=ascending] .sort i::after{content:'▲'}th[aria-sort=descending] .sort i::after{content:'▼'}
+th[aria-sort] .sort{color:var(--dark)}th[aria-sort] .sort i{opacity:1;color:var(--green)}
+tr.flt th{padding:0 8px 10px;font-weight:400}
+tr.flt input,tr.flt select{min-height:34px;padding:4px 8px;font-size:14px;border-radius:8px}
+#fl-clear{min-height:34px;padding:0 10px;font-size:13px}
+#msort{display:none;width:auto;flex:1 1 200px}
+@media(max-width:600px){#msort{display:block}}
 td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 tbody tr{cursor:pointer}
 tbody tr:hover{background:var(--hov)}
@@ -110,6 +119,7 @@ input.bad,select.bad{border-color:var(--mag);outline:2px solid var(--mag)}
 <section id="app" hidden>
   <div class="tools">
     <input id="q" type="search" placeholder="Hledat zařízení, umístění, dodavatele…" aria-label="Hledat">
+    <select id="msort" aria-label="Řadit podle"><option value="next:1">Příští termín – od nejbližšího</option><option value="next:-1">Příští termín – od nejvzdálenějšího</option><option value="status:1">Stav – nejnaléhavější první</option><option value="name:1">Zařízení A–Z</option><option value="name:-1">Zařízení Z–A</option><option value="last:-1">Poslední provedení – nejnovější</option><option value="owner:1">Odpovídá A–Z</option></select>
     <button class="ghost" id="mine" aria-pressed="false">Jen moje</button>
     <button class="ghost" id="csv">Export CSV</button>
     <button class="pri" id="add">+ Přidat zařízení</button>
@@ -123,7 +133,8 @@ input.bad,select.bad{border-color:var(--mag);outline:2px solid var(--mag)}
     <button class="pri" id="tplgo">Vytvořit vybrané</button>
   </div>
   <div class="scroll" id="tblwrap" hidden>
-    <table class="stack"><thead><tr><th>Stav</th><th>Zařízení / úkon</th><th>Umístění</th><th>Příští termín</th><th>Poslední</th><th>Dodavatel / technik</th><th>Odpovídá</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <table class="stack"><thead><tr><th data-k="status">Stav</th><th data-k="name">Zařízení / úkon</th><th data-k="place">Umístění</th><th data-k="next">Příští termín</th><th data-k="last">Poslední</th><th data-k="supplier">Dodavatel / technik</th><th data-k="owner">Odpovídá</th><th></th></tr>
+    <tr class="flt"><th><select id="fl-status" aria-label="Filtr stavu"><option value="">Vše</option><option value="over">Po termínu</option><option value="soon">Brzy</option><option value="ok">V pořádku</option><option value="none">Chybí termín</option></select></th><th><input id="fl-name" type="search" placeholder="Filtr…" aria-label="Filtr zařízení"></th><th><input id="fl-place" type="search" placeholder="Filtr…" aria-label="Filtr umístění"></th><th><input id="fl-next" type="search" placeholder="např. 2027" aria-label="Filtr příštího termínu"></th><th><input id="fl-last" type="search" placeholder="např. 2026" aria-label="Filtr posledního provedení"></th><th><input id="fl-sup" type="search" placeholder="Filtr…" aria-label="Filtr dodavatele"></th><th><select id="fl-owner" aria-label="Filtr odpovědné osoby"><option value="">Všichni</option></select></th><th><button class="ghost" id="fl-clear" title="Zrušit filtry v tabulce">Zrušit</button></th></tr></thead><tbody id="rows"></tbody></table>
   </div>
   <p id="none" class="note" hidden>Filtru nic neodpovídá.</p>
 </section>
@@ -317,9 +328,31 @@ let items=[],cur=null,st='',cat='',mine=false,myMail='';
 function status(it){if(!okDate(it.next))return 'none';const n=days(it.next);return n<0?'over':n<=C.soonDays?'soon':'ok'}
 function label(it){const s=status(it);if(s==='none')return ['p-none','Doplnit'];const n=days(it.next);
  if(s==='over')return ['p-over',`${-n} d po termínu`];if(s==='soon')return ['p-soon',n===0?'Dnes':`za ${n} d`];return ['p-ok','V pořádku']}
-function filtered(){const q=$('q').value.trim().toLowerCase();
- return items.filter(it=>(!mine||it.ownerMail===myMail)&&(!cat||it.cat===cat)&&(!st||status(it)===st)&&(!q||[it.name,it.kind,it.place,it.supplier,it.tech,it.ownerName].join(' ').toLowerCase().includes(q)))
-  .sort((a,b)=>(okDate(a.next)?a.next:'0000')<(okDate(b.next)?b.next:'0000')?-1:1)}
+let sortK='next',sortDir=1;
+const has=(v,f)=>!f||String(v||'').toLowerCase().includes(f);
+const SORTV={status:it=>okDate(it.next)?days(it.next):null,name:it=>(it.name+' '+it.kind).toLowerCase(),place:it=>it.place.toLowerCase()||null,next:it=>okDate(it.next)?it.next:null,last:it=>okDate(it.last)?it.last:null,supplier:it=>(it.supplier+' '+it.tech).trim().toLowerCase()||null,owner:it=>it.ownerName.toLowerCase()||null};
+function filtered(){const q=$('q').value.trim().toLowerCase(),F=id=>$(id).value.trim().toLowerCase(),fo=$('fl-owner').value;
+ const fn=F('fl-name'),fp=F('fl-place'),fnx=F('fl-next'),fl=F('fl-last'),fs=F('fl-sup');
+ const key=SORTV[sortK]||SORTV.next;
+ return items.filter(it=>(!mine||it.ownerMail===myMail)&&(!cat||it.cat===cat)&&(!st||status(it)===st)&&(!q||[it.name,it.kind,it.place,it.supplier,it.tech,it.ownerName].join(' ').toLowerCase().includes(q))
+   &&has(it.name+' '+it.kind,fn)&&has(it.place,fp)&&has(fmt(it.next)+' '+it.next,fnx)&&has(fmt(it.last)+' '+it.last,fl)&&has(it.supplier+' '+it.tech,fs)&&(!fo||(fo==='-'?!it.ownerMail:it.ownerMail===fo)))
+  .sort((a,b)=>{const x=key(a),y=key(b);if(x===null&&y===null)return 0;if(x===null)return 1;if(y===null)return -1;
+   const c=typeof x==='number'?x-y:String(x).localeCompare(String(y),'cs');return c*sortDir||(a.next||'').localeCompare(b.next||'')})}
+function sortUI(){document.querySelectorAll('thead tr:first-child th[data-k]').forEach(th=>{const on=th.dataset.k===sortK;if(on)th.setAttribute('aria-sort',sortDir>0?'ascending':'descending');else th.removeAttribute('aria-sort');});
+ const v=sortK+':'+sortDir;if([...$('msort').options].some(o=>o.value===v))$('msort').value=v}
+document.querySelectorAll('thead tr:first-child th[data-k]').forEach(th=>{const b=document.createElement('button');b.className='sort';b.type='button';b.textContent=th.textContent;const i=document.createElement('i');i.setAttribute('aria-hidden','true');b.append(i);th.textContent='';th.append(b);
+ b.addEventListener('click',()=>{if(sortK===th.dataset.k)sortDir=-sortDir;else{sortK=th.dataset.k;sortDir=th.dataset.k==='last'?-1:1}sortUI();render()})});
+sortUI();
+$('msort').addEventListener('change',()=>{const [k,d]=$('msort').value.split(':');sortK=k;sortDir=+d;sortUI();render()});
+['fl-name','fl-place','fl-next','fl-last','fl-sup'].forEach(id=>$(id).addEventListener('input',render));
+$('fl-owner').addEventListener('change',render);
+$('fl-status').addEventListener('change',()=>{st=$('fl-status').value;document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-pressed',x.dataset.st===st));render()});
+$('fl-clear').addEventListener('click',()=>{['fl-name','fl-place','fl-next','fl-last','fl-sup'].forEach(id=>$(id).value='');$('fl-owner').value='';$('fl-status').value='';st='';document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-pressed',x.dataset.st===''));render()});
+let ownerSig='';
+function ownerOpts(){const m=new Map();let none=false;items.forEach(it=>{if(it.ownerMail)m.set(it.ownerMail,it.ownerName||it.ownerMail);else none=true});
+ const list=[...m].sort((a,b)=>a[1].localeCompare(b[1],'cs'));const sig=JSON.stringify(list)+none;if(sig===ownerSig)return;ownerSig=sig;
+ const sel=$('fl-owner'),v=sel.value;sel.innerHTML='<option value="">Všichni</option>'+list.map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('')+(none?'<option value="-">Bez odpovědné osoby</option>':'');
+ sel.value=[...sel.options].some(o=>o.value===v)?v:''}
 function render(){
  const c={over:0,soon:0,ok:0,none:0};items.forEach(it=>c[status(it)]++);
  for(const k in c)$('s-'+k).textContent=c[k];$('s-all').textContent=items.length;
@@ -328,7 +361,7 @@ function render(){
  items.forEach(it=>{if(okDate(it.next)){const m=mon.find(x=>x.k===it.next.slice(0,7));if(m)m.n++}});
  const mx=Math.max(1,...mon.map(m=>m.n));
  $('bars').innerHTML=mon.map((m,i)=>`<div class="bar${i===0?' now':''}" title="${m.n} termínů"><em>${m.n||''}</em><i style="height:${m.n/mx*60}px"></i><small>${esc(m.l)}</small></div>`).join('');
- const list=filtered();
+ ownerOpts();const list=filtered();
  $('empty').hidden=items.length>0;$('tblwrap').hidden=!items.length;$('none').hidden=!items.length||list.length>0;
  $('rows').innerHTML=list.map(it=>{const [cl,lb]=label(it);return `<tr data-id="${esc(it.id)}">
   <td><span class="pill ${cl}">${lb}</span></td>
@@ -343,7 +376,7 @@ function render(){
 /* ---------- filtry ---------- */
 $('chips').innerHTML=[['','Vše'],...Object.entries(CATS)].map(([k,v])=>`<button data-cat="${k}" aria-pressed="${k===''}">${v}</button>`).join('');
 $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.cat;for(const x of $('chips').children)x.setAttribute('aria-pressed',x===b);render()});
-document.querySelectorAll('.stat').forEach(b=>b.addEventListener('click',()=>{st=b.dataset.st&&st!==b.dataset.st?b.dataset.st:'';document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-pressed',x.dataset.st===st));render()}));
+document.querySelectorAll('.stat').forEach(b=>b.addEventListener('click',()=>{st=b.dataset.st&&st!==b.dataset.st?b.dataset.st:'';$('fl-status').value=st;document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-pressed',x.dataset.st===st));render()}));
 $('q').addEventListener('input',render);
 $('tpl').innerHTML=PRESETS.map((p,i)=>`<label><input type="checkbox" value="${i}">${esc(p[1])} <span class="note">· ${p[2]} m</span></label>`).join('');
 $('rows').addEventListener('click',e=>{const r=e.target.closest('[data-rec]');if(r){e.stopPropagation();openRec(r.dataset.rec);return}const tr=e.target.closest('tr');if(tr)openDet(tr.dataset.id)});
