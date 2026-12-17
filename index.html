@@ -57,7 +57,7 @@ header{background:var(--band);padding:20px 0 26px;border-bottom:1px solid var(--
 
 <header><div class="wrap">
   <div class="top"><h1>Hlídač servisů a revizí - <span class="brand">Kitl s.r.o.</span></h1>
-    <div class="who" id="who" hidden><span id="uname"></span><button id="reload" class="ghost" title="Načíst znovu">↻ Obnovit</button><button id="logout" class="ghost">Odhlásit</button></div></div>
+    <div class="who" id="who" hidden><nav class="views" id="views" hidden><a href="#prehled" id="nv-list">Přehled</a><a href="#kalendar" id="nv-cal">Kalendář</a></nav><span id="uname"></span><button id="reload" class="ghost" title="Načíst znovu">↻ Obnovit</button><button id="logout" class="ghost">Odhlásit</button></div></div>
   <div id="dash" hidden>
   <div class="stats">
     <button class="stat all" data-st="" aria-pressed="true"><b id="s-all">–</b><span>Vše</span></button>
@@ -138,6 +138,41 @@ input.bad,select.bad{border-color:var(--mag);outline:2px solid var(--mag)}
   </div>
   <p id="none" class="note" hidden>Filtru nic neodpovídá.</p>
 </section>
+
+<style>
+.views{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px;margin-inline-end:8px}
+.views a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;text-decoration:none;color:var(--ink);font-weight:600}
+.views a[aria-current]{background:var(--green);color:#fff}
+.bar{cursor:pointer}
+.ctool{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.ctool h2{font-size:clamp(24px,3.5vw,32px);flex:1 1 auto;text-transform:capitalize}
+.cgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.cgrid .wd{padding:8px 10px;font-size:13px;font-weight:600;color:var(--mute);border-bottom:1px solid var(--line)}
+.cd{min-height:112px;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.cd:nth-child(7n){border-right:0}
+.cd.out{background:light-dark(#fdf6e9,#261e16)}
+.cd .dn{font-size:13px;font-weight:600;color:var(--mute);align-self:flex-end;min-width:26px;height:26px;display:grid;place-items:center;border-radius:999px}
+.cd.today .dn{background:var(--green);color:#fff}
+.ev{min-height:0;padding:3px 8px;border-radius:8px;border:0;font-size:13px;font-weight:600;text-align:start;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;width:100%}
+.ev.over{background:#d12023;color:#fff}.ev.soon{background:var(--yellow);color:#443322}.ev.ok{background:light-dark(#e4f0d6,#2f4a1c);color:var(--ok)}
+.ev small{font-weight:400;opacity:.85}
+.clegend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:13px;color:var(--mute)}
+.clegend span::before{content:'';display:inline-block;width:12px;height:12px;border-radius:4px;margin-inline-end:6px;vertical-align:-1px;background:var(--c)}
+@media(max-width:700px){.cgrid{display:block}.cgrid .wd{display:none}.cd{min-height:0;border-right:0;flex-direction:row;flex-wrap:wrap;align-items:flex-start}.cd.noev,.cd.out{display:none}
+ .cd .dn{align-self:auto;width:auto;height:auto;padding:2px 8px;min-width:76px;display:block;white-space:nowrap;text-align:start}.cd .dn::after{content:attr(data-l);margin-inline-start:4px;font-weight:400}.cd .evs{flex:1 1 200px;display:grid;gap:4px}.ev{white-space:normal}}
+</style>
+<section id="calv" hidden>
+  <div class="ctool">
+    <h2 id="c-title"></h2>
+    <button class="ghost" id="c-prev" aria-label="Předchozí měsíc">‹ Předchozí</button>
+    <button class="ghost" id="c-today">Dnes</button>
+    <button class="ghost" id="c-next" aria-label="Další měsíc">Další ›</button>
+    <button class="ghost" id="c-mine" aria-pressed="false">Jen moje</button>
+  </div>
+  <div class="cgrid" id="cgrid"></div>
+  <p class="note" id="c-empty" hidden>V tomto měsíci nejsou žádné termíny.</p>
+  <div class="clegend"><span style="--c:#d12023">Po termínu</span><span style="--c:var(--yellow)">Do 30 dní</span><span style="--c:light-dark(#e4f0d6,#2f4a1c)">V pořádku</span><span style="--c:transparent">Kalendář ukazuje příští termíny; kliknutím otevřete detail.</span></div>
+</section>
 </main>
 
 <style>
@@ -160,7 +195,7 @@ dialog::backdrop{background:#2a1f1499}
 .pp li{padding:8px 10px;border-radius:6px;cursor:pointer}
 .pp li:hover,.pp li[aria-selected=true]{background:var(--hov)}
 .pp li small{display:block;color:var(--mute);font-size:13px}
-.tools button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.tools button[aria-pressed=true],.ctool button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
 </style>
 <dialog id="dItem"><form method="dialog" id="fItem">
   <div class="dh"><h2 id="fi-title">Nové zařízení</h2><button class="x" value="cancel" aria-label="Zavřít">×</button></div>
@@ -261,7 +296,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const safeUrl=u=>typeof u==='string'&&u.startsWith('https://')?u:'';
 let msgT;
 function msg(t){const m=$('msg');m.textContent=t;try{m.hidePopover();m.showPopover()}catch{m.style.display='block'}clearTimeout(msgT);msgT=setTimeout(()=>{try{m.hidePopover()}catch{m.style.display='none'}},4000)}
-function gate(title,text,btn,fn){$('gate').hidden=false;$('app').hidden=true;$('dash').hidden=true;$('g-title').textContent=title;$('g-text').textContent=text||'';
+function gate(title,text,btn,fn){$('gate').hidden=false;$('app').hidden=true;$('dash').hidden=true;$('calv').hidden=true;$('g-title').textContent=title;$('g-text').textContent=text||'';
  const b=$('g-btn');b.hidden=!btn;if(btn){b.textContent=btn;b.disabled=false;b.onclick=async()=>{b.disabled=true;try{await fn()}finally{b.disabled=false}}}}
 
 /* ---------- přihlášení a Graph ---------- */
@@ -360,8 +395,8 @@ function render(){
  const t=new Date(),mon=[];for(let i=0;i<12;i++){const d=new Date(t.getFullYear(),t.getMonth()+i,1);mon.push({k:d.getFullYear()+'-'+pad(d.getMonth()+1),l:d.toLocaleDateString('cs-CZ',{month:'short'}),n:0})}
  items.forEach(it=>{if(okDate(it.next)){const m=mon.find(x=>x.k===it.next.slice(0,7));if(m)m.n++}});
  const mx=Math.max(1,...mon.map(m=>m.n));
- $('bars').innerHTML=mon.map((m,i)=>`<div class="bar${i===0?' now':''}" title="${m.n} termínů"><em>${m.n||''}</em><i style="height:${m.n/mx*60}px"></i><small>${esc(m.l)}</small></div>`).join('');
- ownerOpts();const list=filtered();
+ $('bars').innerHTML=mon.map((m,i)=>`<div class="bar${i===0?' now':''}" data-m="${m.k}" title="${m.n} termínů – otevřít v kalendáři"><em>${m.n||''}</em><i style="height:${m.n/mx*60}px"></i><small>${esc(m.l)}</small></div>`).join('');
+ ownerOpts();if(typeof renderCal==='function'&&ready)renderCal();const list=filtered();
  $('empty').hidden=items.length>0;$('tblwrap').hidden=!items.length;$('none').hidden=!items.length||list.length>0;
  $('rows').innerHTML=list.map(it=>{const [cl,lb]=label(it);return `<tr data-id="${esc(it.id)}">
   <td><span class="pill ${cl}">${lb}</span></td>
@@ -537,6 +572,32 @@ $('tplgo').addEventListener('click',async()=>{const sel=[...document.querySelect
   msg('Vytvořeno – doplňte data posledních revizí.')}
  catch(err){msg('Vytvoření se nepovedlo: '+err.message)}finally{b.disabled=false}});
 
+/* ---------- kalendář ---------- */
+let ready=false,calY=new Date().getFullYear(),calM=new Date().getMonth(),cmine=false;
+function route(){if(!ready)return;const cal=location.hash==='#kalendar';
+ $('app').hidden=cal;$('dash').hidden=cal;$('calv').hidden=!cal;
+ $('nv-list').toggleAttribute('aria-current',!cal);$('nv-cal').toggleAttribute('aria-current',cal);
+ if(cal)renderCal()}
+addEventListener('hashchange',route);
+function renderCal(){if($('calv').hidden)return;
+ const first=new Date(calY,calM,1),dim=new Date(calY,calM+1,0).getDate(),lead=(first.getDay()+6)%7,td=today();
+ $('c-title').textContent=first.toLocaleDateString('cs-CZ',{month:'long',year:'numeric'});
+ const by={};let n=0;
+ items.forEach(it=>{if(!okDate(it.next)||(cmine&&it.ownerMail!==myMail))return;const d=parse(it.next);if(d.getFullYear()!==calY||d.getMonth()!==calM)return;(by[d.getDate()]??=[]).push(it);n++});
+ let h=['po','út','st','čt','pá','so','ne'].map(w=>`<div class="wd">${w}</div>`).join('');
+ for(let i=0;i<lead;i++)h+='<div class="cd out"></div>';
+ for(let d=1;d<=dim;d++){const ds=calY+'-'+pad(calM+1)+'-'+pad(d),ev=(by[d]||[]).sort((a,b)=>a.name.localeCompare(b.name,'cs'));
+  const wl=new Date(calY,calM,d).toLocaleDateString('cs-CZ',{weekday:'short'});
+  h+=`<div class="cd${ds===td?' today':''}${ev.length?'':' noev'}"><span class="dn" data-l="${wl}">${d}.</span><div class="evs">${ev.map(it=>`<button class="ev ${status(it)}" data-id="${esc(it.id)}" title="${esc(it.name+' – '+it.kind+(it.ownerName?' ('+it.ownerName+')':''))}">${esc(it.name)}${it.ownerName?` <small>· ${esc(it.ownerName)}</small>`:''}</button>`).join('')}</div></div>`}
+ const tail=(7-(lead+dim)%7)%7;for(let i=0;i<tail;i++)h+='<div class="cd out"></div>';
+ $('cgrid').innerHTML=h;$('c-empty').hidden=n>0}
+$('cgrid').addEventListener('click',e=>{const b=e.target.closest('.ev');if(b)openDet(b.dataset.id)});
+$('c-prev').addEventListener('click',()=>{calM--;if(calM<0){calM=11;calY--}renderCal()});
+$('c-next').addEventListener('click',()=>{calM++;if(calM>11){calM=0;calY++}renderCal()});
+$('c-today').addEventListener('click',()=>{const t=new Date();calY=t.getFullYear();calM=t.getMonth();renderCal()});
+$('c-mine').addEventListener('click',()=>{cmine=!cmine;$('c-mine').setAttribute('aria-pressed',cmine);renderCal()});
+$('bars').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const [y,m]=b.dataset.m.split('-').map(Number);calY=y;calM=m-1;if(location.hash==='#kalendar')renderCal();else location.hash='kalendar'});
+
 /* ---------- start ---------- */
 $('logout').addEventListener('click',()=>pca.logoutRedirect({account:acct,postLogoutRedirectUri:redirectUri}));
 let lastLoad=0;
@@ -552,7 +613,7 @@ async function openApp(){
   return}
  try{await ensureCols(listId,ITEM_COLS)}catch(err){msg('Seznam potřebuje doplnit nové sloupce – otevřete aplikaci jako vlastník webu. ('+err.message+')')}
  await loadItems();lastLoad=Date.now();
- $('gate').hidden=true;$('app').hidden=false;$('dash').hidden=false;
+ $('gate').hidden=true;ready=true;$('views').hidden=false;route();
 }
 (async()=>{
  if(!C.clientId||!C.tenantId){gate('Aplikace není nastavená','Doplňte clientId a tenantId do souboru config.js podle návodu v README.');return}
