@@ -37,30 +37,28 @@ Kdo má aplikaci používat, musí být členem webu SharePoint Termíny kontrol
 
 ## E-mailová upozornění odpovědným osobám (Power Automate)
 
-Každá položka má odpovědnou osobu (účet M365). Tok jednou týdně pošle každé osobě e-mail jen s jejími
-položkami, které jsou po termínu nebo do 30 dní. Položky bez odpovědné osoby jdou na záložní adresu.
+Tok běží každý den v 6:00. Odpovědná osoba dostane e-mail k položce **30 dní před termínem** a **po termínu
+jednou týdně** (první den po termínu, pak každých 7 dní), dokud se revize nezapíše. Každá osoba dostane jen svoje položky
+v jednom e-mailu; položky bez odpovědné osoby jdou na záložní adresu. Kroky přejmenujte přesně podle návodu
+(K_reseni, Osoby, Smycka, Moje, Radky) – výrazy na ně odkazují.
 
-1. https://make.powerautomate.com → **Vytvořit → Plánovaný tok z prázdného** → název `Hlídač revizí – upozornění`,
-   opakovat 1× týdně v pondělí, čas 6:30, časové pásmo (UTC+01:00) Praha.
-2. **SharePoint – Získat položky**: adresa webu Termíny kontrol, seznam `Revize`, Nejvyšší počet `5000`.
-3. **Operace s daty – Filtrovat pole**, přejmenujte na `K_reseni`. Z = `value` z kroku 2, rozšířený režim:
-   `@and(not(empty(item()?['RvNext'])), lessOrEquals(item()?['RvNext'], formatDateTime(addDays(utcNow(), 30), 'yyyy-MM-dd')))`
-4. **Operace s daty – Vybrat**, přejmenujte na `Osoby`. Z = `body('K_reseni')`, mapování v textovém režimu:
-   `toLower(coalesce(item()?['RvOwnerMail'], ''))`
-5. **Použít na každý**, vstup = `union(body('Osoby'), body('Osoby'))` (každá osoba jednou). Uvnitř:
-   1. **Filtrovat pole** `Moje`: Z = `body('K_reseni')`, rozšířený režim:
-      `@equals(toLower(coalesce(item()?['RvOwnerMail'], '')), items('Použít_na_každý'))`
-      (název ve výrazu musí odpovídat názvu smyčky; v anglickém rozhraní `items('Apply_to_each')`).
-   2. **Vytvořit tabulku HTML**: Z = `body('Moje')`, sloupce vlastní:
+1. https://make.powerautomate.com → **Vytvořit → Plánovaný cloudový tok**, název `Hlídač revizí – upozornění`,
+   opakovat každý **1 den**. V triggeru **Opakování**: časové pásmo (UTC+01:00) Praha, v těchto hodinách `6`, v minutách `0`.
+2. **SharePoint – Získat položky**: web Termíny kontrol, seznam `Revize`, Nejvyšší počet `5000`.
+3. **Filtrovat pole** → přejmenovat `K_reseni`. Od = `value` z kroku 2, rozšířený režim:
+   `@if(empty(item()?['RvNext']), false, or(equals(div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000), 30), and(less(div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000), 0), equals(mod(sub(0, div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000)), 7), 1))))`
+4. **Vybrat** → `Osoby`. Od = `body('K_reseni')`, mapování v textovém režimu: `toLower(coalesce(item()?['RvOwnerMail'], ''))`
+5. **Použít na každý** → `Smycka`, vstup `union(body('Osoby'), body('Osoby'))`. Uvnitř:
+   1. **Filtrovat pole** → `Moje`: Od = `body('K_reseni')`, rozšířený režim:
+      `@equals(toLower(coalesce(item()?['RvOwnerMail'], '')), items('Smycka'))`
+   2. **Vybrat** → `Radky`: Od = `body('Moje')`, mapování:
+      Stav = `if(less(div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000), 0), concat('Po termínu ', string(sub(0, div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000))), ' d'), 'Za 30 dní')`,
       Zařízení = `item()?['Title']`, Úkon = `item()?['RvKind']`, Umístění = `item()?['RvPlace']`,
       Příští termín = `formatDateTime(item()?['RvNext'], 'd. M. yyyy')`, Dodavatel = `item()?['RvSupplier']`.
-   3. **Office 365 Outlook – Odeslat e-mail (V2)**:
-      Komu = `if(empty(items('Použít_na_každý')), 'udrzba@kitl.cz', items('Použít_na_každý'))` (záložní adresu upravte),
-      Předmět = `Hlídač revizí: blížící se termíny`,
-      Text = úvodní věta, výstup tabulky HTML a odkaz https://kitl-tech.github.io/servis-revize/.
-
-Tok běží pod účtem toho, kdo ho vytvořil, a e-maily odcházejí z jeho schránky (nebo nastavte sdílenou schránku
-v akci **Odeslat e-mail ze sdílené poštovní schránky (V2)**).
+   3. **Vytvořit tabulku HTML**: Od = `body('Radky')`, sloupce automaticky.
+   4. **Office 365 Outlook – Odeslat e-mail (V2)**: Komu = `if(empty(items('Smycka')), 'kubat@kitl.cz', items('Smycka'))`,
+      Předmět `Hlídač revizí: termíny k řešení`, Text = úvod, výstup tabulky HTML a odkaz https://kitl-tech.github.io/servis-revize/.
+6. Uložit. Test: dočasně nastavte u některé položky příští termín na dnešek + 30 dní, pak **Test → Ručně**.
 
 ## Data
 
