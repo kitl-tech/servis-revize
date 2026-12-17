@@ -1,5 +1,5 @@
-// Nastavení aplikace Hlídač servisů a revizí - Kitl.
-// clientId a tenantId najdete v centru pro správu Entra → Registrace aplikací → Hlídač servisů a revizí - Kitl → Přehled.
+// Nastavení aplikace Hlídač servisů a revizí - Kitl s.r.o..
+// clientId a tenantId najdete v centru pro správu Entra → Registrace aplikací → Hlídač servisů a revizí - Kitl s.r.o. → Přehled.
 // Nejsou tajné, mohou být ve veřejném repozitáři.
 window.APP_CONFIG = {
   clientId: "1c885c43-4007-452c-9b89-416181327393",            // ID aplikace (klienta)
