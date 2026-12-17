@@ -574,7 +574,15 @@ $('tplgo').addEventListener('click',async()=>{const sel=[...document.querySelect
 
 /* ---------- kalendář ---------- */
 let ready=false,calY=new Date().getFullYear(),calM=new Date().getMonth(),cmine=false;
-function route(){if(!ready)return;const cal=location.hash==='#kalendar';
+const DEEP=/^#(zapsat|detail)-(\d+)$/;
+try{if(DEEP.test(location.hash))sessionStorage.setItem('pendingHash',location.hash)}catch{}
+function deepLink(){let h=location.hash;if(!DEEP.test(h)){try{h=sessionStorage.getItem('pendingHash')||''}catch{h=''}}
+ try{sessionStorage.removeItem('pendingHash')}catch{}
+ const m=h.match(DEEP);if(!m)return;
+ if(DEEP.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
+ const it=items.find(x=>x.id===m[2]);if(!it){msg('Položka z odkazu už v evidenci není.');return}
+ if(m[1]==='zapsat')openRec(it.id,null,true);else openDet(it.id)}
+function route(){if(!ready)return;if(DEEP.test(location.hash)){deepLink();return}const cal=location.hash==='#kalendar';
  $('app').hidden=cal;$('dash').hidden=cal;$('calv').hidden=!cal;
  $('nv-list').toggleAttribute('aria-current',!cal);$('nv-cal').toggleAttribute('aria-current',cal);
  if(cal)renderCal()}
@@ -613,7 +621,7 @@ async function openApp(){
   return}
  try{await ensureCols(listId,ITEM_COLS)}catch(err){msg('Seznam potřebuje doplnit nové sloupce – otevřete aplikaci jako vlastník webu. ('+err.message+')')}
  await loadItems();lastLoad=Date.now();
- $('gate').hidden=true;ready=true;$('views').hidden=false;route();
+ $('gate').hidden=true;ready=true;$('views').hidden=false;route();deepLink();
 }
 (async()=>{
  if(!C.clientId||!C.tenantId){gate('Aplikace není nastavená','Doplňte clientId a tenantId do souboru config.js podle návodu v README.');return}

@@ -55,9 +55,14 @@ v jednom e-mailu; položky bez odpovědné osoby jdou na záložní adresu. Krok
       Stav = `if(less(div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000), 0), concat('Po termínu ', string(sub(0, div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000))), ' d'), 'Za 30 dní')`,
       Zařízení = `item()?['Title']`, Úkon = `item()?['RvKind']`, Umístění = `item()?['RvPlace']`,
       Příští termín = `formatDateTime(item()?['RvNext'], 'd. M. yyyy')`, Dodavatel = `item()?['RvSupplier']`.
+      Zapsat = `concat('<a href="https://kitl-tech.github.io/servis-revize/#zapsat-', item()?['ID'], '">Zapsat provedení</a>')`
    3. **Vytvořit tabulku HTML**: Od = `body('Radky')`, sloupce automaticky.
    4. **Office 365 Outlook – Odeslat e-mail (V2)**: Komu = `if(empty(items('Smycka')), 'kubat@kitl.cz', items('Smycka'))`,
-      Předmět `Hlídač revizí: termíny k řešení`, Text = úvod, výstup tabulky HTML a odkaz https://kitl-tech.github.io/servis-revize/.
+      Předmět `Hlídač revizí: termíny k řešení`, Text = úvod, tabulka jako výraz
+      `replace(replace(replace(body('Vytvořit_tabulku_HTML'), '&lt;', '<'), '&gt;', '>'), '&quot;', '"')`
+      (aby odkazy Zapsat fungovaly) a odkaz https://kitl-tech.github.io/servis-revize/.
+
+Odkazy do aplikace: `#zapsat-<ID>` otevře formulář zápisu provedení, `#detail-<ID>` detail zařízení (ID = ID položky seznamu).
 6. Uložit. Test: dočasně nastavte u některé položky příští termín na dnešek + 30 dní, pak **Test → Ručně**.
 
 ## Data
