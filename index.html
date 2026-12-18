@@ -121,6 +121,7 @@ input.bad,select.bad{border-color:var(--mag);outline:2px solid var(--mag)}
     <input id="q" type="search" placeholder="Hledat zařízení, umístění, dodavatele…" aria-label="Hledat">
     <select id="msort" aria-label="Řadit podle"><option value="next:1">Příští termín – od nejbližšího</option><option value="next:-1">Příští termín – od nejvzdálenějšího</option><option value="status:1">Stav – nejnaléhavější první</option><option value="name:1">Zařízení A–Z</option><option value="name:-1">Zařízení Z–A</option><option value="last:-1">Poslední provedení – nejnovější</option><option value="owner:1">Odpovídá A–Z</option></select>
     <button class="ghost" id="mine" aria-pressed="false">Jen moje</button>
+    <button class="ghost" id="own">Převést odpovědnost</button>
     <button class="ghost" id="csv">Export CSV</button>
     <button class="pri" id="add">+ Přidat zařízení</button>
   </div>
@@ -252,6 +253,17 @@ dialog::backdrop{background:#2a1f1499}
   </div>
   <div class="df"><button class="ghost del" id="d-del">Smazat</button><button class="ghost" id="d-edit">Upravit</button><button class="pri" id="d-rec">Zaznamenat provedení</button></div>
 </dialog>
+<dialog id="dOwn"><form method="dialog" id="fOwn">
+  <div class="dh"><h2>Převést odpovědnost</h2><button class="x" value="cancel" aria-label="Zavřít">×</button></div>
+  <div class="db">
+    <p style="margin:0">Všechny položky jedné osoby převedete najednou na někoho jiného, například když kolega odchází. Historie revizí zůstane beze změny.</p>
+    <label>Od koho<select id="o-from"></select></label>
+    <div><label for="o-to">Na koho</label>
+    <div class="pp"><input id="o-to" autocomplete="off" placeholder="Začněte psát jméno nebo e-mail…" role="combobox" aria-expanded="false" aria-controls="o-list" aria-autocomplete="list" style="margin-top:4px"><ul id="o-list" role="listbox" hidden></ul></div></div>
+    <p class="nm" id="o-count" style="margin:0"></p>
+  </div>
+  <div class="df"><button class="ghost" value="cancel">Zrušit</button><button class="pri" id="o-save" value="ok" disabled>Převést</button></div>
+</form></dialog>
 <div id="msg" role="status" popover="manual"></div>
 
 <script src="config.js"></script>
@@ -425,22 +437,42 @@ $('csv').addEventListener('click',()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`revize-${today()}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
 
 /* ---------- výběr osoby z adresáře M365 ---------- */
-let owner=null,ppT=0,ppSeq=0,ppRes=[],ppIdx=-1;
-const ppList=$('pp-list'),ppIn=$('f-owner');
-function ppClose(){ppList.hidden=true;ppIn.setAttribute('aria-expanded','false');ppIdx=-1}
-function ppShow(){ppList.innerHTML=ppRes.length?ppRes.map((u,i)=>`<li role="option" id="pp${i}" data-i="${i}" aria-selected="${i===ppIdx}">${esc(u.displayName)}<small>${esc(u.mail)}</small></li>`).join(''):'<li class="note">Nikdo nenalezen</li>';
- ppList.hidden=false;ppIn.setAttribute('aria-expanded','true')}
 async function searchUsers(q){const t=q.replace(/["\\]/g,'');
  const r=await g(`/users?$search=${encodeURIComponent(`"displayName:${t}" OR "mail:${t}"`)}&$select=displayName,mail,userPrincipalName&$top=8`,{headers:{ConsistencyLevel:'eventual'},scopes:SC_USERS});
  return r.value.filter(u=>u.mail).map(u=>({displayName:u.displayName||u.mail,mail:u.mail.toLowerCase()}))}
-ppIn.addEventListener('input',()=>{owner=null;clearTimeout(ppT);const q=ppIn.value.trim();if(q.length<2){ppClose();return}
- ppT=setTimeout(async()=>{const n=++ppSeq;try{const r=await searchUsers(q);if(n!==ppSeq)return;ppRes=r;ppIdx=-1;ppShow()}catch(err){if(n===ppSeq){ppRes=[];ppList.innerHTML='';const li=document.createElement('li');li.className='note';li.textContent='Hledání se nepovedlo: '+err.message;ppList.append(li);ppList.hidden=false}}},250)});
-function ppPick(i){const u=ppRes[i];if(!u)return;owner={name:u.displayName,mail:u.mail};ppIn.value=u.displayName;ppClose()}
-ppList.addEventListener('mousedown',e=>{const li=e.target.closest('li[data-i]');if(li){e.preventDefault();ppPick(+li.dataset.i)}});
-ppIn.addEventListener('keydown',e=>{if(ppList.hidden)return;
- if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();ppIdx=(ppIdx+(e.key==='ArrowDown'?1:-1)+ppRes.length)%Math.max(1,ppRes.length);ppShow()}
- else if(e.key==='Enter'&&ppIdx>=0){e.preventDefault();ppPick(ppIdx)}else if(e.key==='Escape'){e.preventDefault();ppClose()}});
-ppIn.addEventListener('blur',()=>setTimeout(ppClose,150));
+function makePicker(inId,listId,onChange){const inp=$(inId),list=$(listId);let t=0,seq=0,res=[],idx=-1;
+ const close=()=>{list.hidden=true;inp.setAttribute('aria-expanded','false');idx=-1};
+ const show=()=>{list.innerHTML=res.length?res.map((u,i)=>`<li role="option" data-i="${i}" aria-selected="${i===idx}">${esc(u.displayName)}<small>${esc(u.mail)}</small></li>`).join(''):'<li class="note">Nikdo nenalezen</li>';list.hidden=false;inp.setAttribute('aria-expanded','true')};
+ const pick=i=>{const u=res[i];if(!u)return;inp.value=u.displayName;close();onChange({name:u.displayName,mail:u.mail})};
+ inp.addEventListener('input',()=>{onChange(null);clearTimeout(t);const q=inp.value.trim();if(q.length<2){close();return}
+  t=setTimeout(async()=>{const n=++seq;try{const r=await searchUsers(q);if(n!==seq)return;res=r;idx=-1;show()}catch(err){if(n===seq){res=[];list.innerHTML='';const li=document.createElement('li');li.className='note';li.textContent='Hledání se nepovedlo: '+err.message;list.append(li);list.hidden=false}}},250)});
+ list.addEventListener('mousedown',e=>{const li=e.target.closest('li[data-i]');if(li){e.preventDefault();pick(+li.dataset.i)}});
+ inp.addEventListener('keydown',e=>{if(list.hidden)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();idx=(idx+(e.key==='ArrowDown'?1:-1)+res.length)%Math.max(1,res.length);show()}
+  else if(e.key==='Enter'&&idx>=0){e.preventDefault();pick(idx)}else if(e.key==='Escape'){e.preventDefault();close()}});
+ inp.addEventListener('blur',()=>setTimeout(close,150));
+ return {close}}
+let owner=null;
+const ownerPicker=makePicker('f-owner','pp-list',v=>{owner=v});
+const ppClose=()=>ownerPicker.close();
+
+/* ---------- hromadný převod odpovědnosti ---------- */
+let toOwner=null;
+const toPicker=makePicker('o-to','o-list',v=>{toOwner=v;oCount()});
+function oMatch(){const f=$('o-from').value;return items.filter(it=>f==='-'?!it.ownerMail:it.ownerMail===f)}
+function oCount(){const f=$('o-from').value,n=f?oMatch().length:0;$('o-count').textContent=f?(n>=2&&n<=4?`Převedou se ${n} položky.`:`Převede se ${n} ${n===1?'položka':'položek'}.`):'';$('o-save').disabled=!f||!n||!toOwner||toOwner.mail===f}
+function openOwn(){const m=new Map();let none=false;items.forEach(it=>{if(it.ownerMail)m.set(it.ownerMail,it.ownerName||it.ownerMail);else none=true});
+ const list=[...m].sort((a,b)=>a[1].localeCompare(b[1],'cs'));
+ $('o-from').innerHTML='<option value="">Vyberte osobu…</option>'+list.map(([k,n])=>`<option value="${esc(k)}">${esc(n)} (${esc(k)})</option>`).join('')+(none?'<option value="-">Bez odpovědné osoby</option>':'');
+ $('o-to').value='';toOwner=null;toPicker.close();oCount();$('dOwn').showModal()}
+$('o-from').addEventListener('change',oCount);
+$('own').addEventListener('click',openOwn);
+$('fOwn').addEventListener('submit',async e=>{if(e.submitter?.value!=='ok')return;e.preventDefault();
+ const list=oMatch();if(!list.length||!toOwner)return;const b=$('o-save');b.disabled=true;let ok=0,bad=0;
+ for(const it of list){b.textContent=`Převádím ${ok+bad+1}/${list.length}…`;
+  try{await g(`/sites/${siteId}/lists/${listId}/items/${it.id}/fields`,{method:'PATCH',body:{RvOwnerName:toOwner.name,RvOwnerMail:toOwner.mail}});it.ownerName=toOwner.name;it.ownerMail=toOwner.mail;ok++}catch{bad++}}
+ b.textContent='Převést';render();$('dOwn').close();
+ msg(bad?`Převedeno ${ok}, nepovedlo se ${bad}. Zkuste to znovu.`:`Hotovo – převedeno ${ok} ${ok===1?'položka':ok>=2&&ok<=4?'položky':'položek'} na ${toOwner.name}.`)});
 $('mine').addEventListener('click',()=>{mine=!mine;$('mine').setAttribute('aria-pressed',mine);render()});
 
 /* ---------- formulář zařízení ---------- */
