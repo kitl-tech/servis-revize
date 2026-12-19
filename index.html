@@ -37,6 +37,9 @@ header{background:var(--band);padding:20px 0 26px;border-bottom:1px solid var(--
 .top h1{font-size:clamp(32px,5vw,48px)}
 .who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
 .who button{min-height:40px;border-color:var(--ink)}
+.ubar{display:flex;justify-content:flex-end;align-items:center;gap:10px;font-size:14px;font-weight:600;margin:-6px 0 6px}
+.ubar button{min-height:34px;padding:0 14px;font-size:14px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
 .lead{margin:6px 0 18px;color:var(--mute);max-width:70ch}
 .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:14px}
 .stat{background:var(--card);border-radius:16px;padding:12px 16px;border:1px solid var(--line);text-align:start;min-height:0;font-weight:400;display:block}
@@ -56,8 +59,9 @@ header{background:var(--band);padding:20px 0 26px;border-bottom:1px solid var(--
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 
 <header><div class="wrap">
+  <div class="ubar" id="ubar" hidden><span class="av" id="uav" aria-hidden="true"></span><span id="uname"></span><button id="logout" class="ghost">Odhlásit</button></div>
   <div class="top"><h1>Hlídač servisů a revizí - <span class="brand">Kitl s.r.o.</span></h1>
-    <div class="who" id="who" hidden><nav class="views" id="views" hidden><a href="#prehled" id="nv-list">Přehled</a><a href="#kalendar" id="nv-cal">Kalendář</a></nav><span id="uname"></span><button id="reload" class="ghost" title="Načíst znovu">↻ Obnovit</button><button id="logout" class="ghost">Odhlásit</button></div></div>
+    <div class="who" id="who" hidden><nav class="views" id="views" hidden><a href="#prehled" id="nv-list">Přehled</a><a href="#kalendar" id="nv-cal">Kalendář</a></nav><button id="reload" class="ghost" title="Načíst znovu">↻ Obnovit</button></div></div>
   <div id="dash" hidden>
   <div class="stats">
     <button class="stat all" data-st="" aria-pressed="true"><b id="s-all">–</b><span>Vše</span></button>
@@ -660,7 +664,7 @@ async function openApp(){
  if(!window.msal){gate('Nepodařilo se načíst přihlašování','Obnovte stránku.');return}
  try{await initAuth()}catch(err){gate('Přihlášení se nepovedlo',err.message,'Zkusit znovu',()=>location.reload());return}
  if(!acct){gate('Přihlaste se','Evidence revizí a servisu je jen pro zaměstnance. Přihlaste se svým firemním účtem Microsoft 365.','Přihlásit se účtem Microsoft',()=>pca.loginRedirect({scopes:[...SC_RW,...SC_USERS]}));return}
- $('who').hidden=false;$('uname').textContent=acct.name||acct.username||'';myMail=(acct.username||'').toLowerCase();
+ $('who').hidden=false;$('ubar').hidden=false;{const n=(acct.name||acct.username||'').replace(/\(.*?\)/g,'').trim().split(/\s+/);$('uav').textContent=((n[0]||'')[0]||'')+((n.length>1?n[n.length-1]:'')[0]||'')}$('uname').textContent=acct.name||acct.username||'';myMail=(acct.username||'').toLowerCase();
  try{await openApp()}catch(err){gate('Evidenci se nepodařilo načíst',err.status===403?'K webu SharePoint '+C.sitePath+' nemáte přístup. Požádejte správce o přidání mezi členy webu.':err.message,'Zkusit znovu',()=>openApp().catch(e=>gate('Evidenci se nepodařilo načíst',e.message)))}
 })();
 }
