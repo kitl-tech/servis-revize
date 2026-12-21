@@ -61,7 +61,7 @@ header{background:var(--band);padding:10px 0 26px;border-bottom:1px solid var(--
 <header><div class="wrap">
   <div class="top"><h1>Hlídač servisů a revizí - <span class="brand">Kitl s.r.o.</span></h1>
     <div class="ubar" id="ubar" hidden><span class="av" id="uav" aria-hidden="true"></span><span id="uname"></span><button id="logout" class="ghost">Odhlásit</button></div></div>
-  <div class="who" id="who" hidden><nav class="views" id="views" hidden><a href="#prehled" id="nv-list">Přehled</a><a href="#kalendar" id="nv-cal">Kalendář</a></nav><button id="reload" class="ghost" title="Načíst znovu">↻ Obnovit</button></div>
+  <div class="who" id="who" hidden><nav class="views" id="views" hidden><a href="#prehled" id="nv-list">Přehled</a><a href="#kalendar" id="nv-cal">Kalendář</a><a href="#kos" id="nv-trash">Koš <span id="trash-n"></span></a></nav><button id="reload" class="ghost" title="Načíst znovu">↻ Obnovit</button></div>
   <div id="dash" hidden>
   <div class="stats">
     <button class="stat all" data-st="" aria-pressed="true"><b id="s-all">–</b><span>Vše</span></button>
@@ -166,6 +166,12 @@ input.bad,select.bad{border-color:var(--mag);outline:2px solid var(--mag)}
 @media(max-width:700px){.cgrid{display:block}.cgrid .wd{display:none}.cd{min-height:0;border-right:0;flex-direction:row;flex-wrap:wrap;align-items:flex-start}.cd.noev,.cd.out{display:none}
  .cd .dn{align-self:auto;width:auto;height:auto;padding:2px 8px;min-width:76px;display:block;white-space:nowrap;text-align:start}.cd .dn::after{content:attr(data-l);margin-inline-start:4px;font-weight:400}.cd .evs{flex:1 1 200px;display:grid;gap:4px}.ev{white-space:normal}}
 </style>
+<section id="trashv" hidden>
+  <div class="ctool"><h2>Koš</h2></div>
+  <p class="note" style="margin:-6px 0 14px">Smazaná zařízení zůstávají v koši i s celou historií revizí. Odsud je můžete obnovit, nebo smazat natrvalo. Z koše se nic nemaže samo.</p>
+  <div class="scroll" id="trwrap"><table class="stack"><thead><tr><th>Zařízení / úkon</th><th>Smazáno</th><th>Smazal(a)</th><th></th></tr></thead><tbody id="trrows"></tbody></table></div>
+  <p class="note" id="tr-empty" hidden>Koš je prázdný.</p>
+</section>
 <section id="calv" hidden>
   <div class="ctool">
     <h2 id="c-title"></h2>
@@ -296,7 +302,7 @@ const PRESETS=[
  ['servis','Servis VZT / klimatizace',12],
  ['revize','Kontrola skladových regálů',12],
  ['revize','Revize zdvihacího zařízení / VZV',12]];
-const ITEM_COLS=[['RvKind','Typ úkonu'],['RvArea','Oblast'],['RvBranch','Firma'],['RvPlace','Umístění'],['RvInterval','Interval (měsíce)','num'],['RvLast','Poslední provedení'],['RvNext','Příští termín'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvContact','Kontakt'],['RvNote','Poznámka','multi'],['RvBaseLast','Výchozí poslední provedení'],['RvBaseNext','Výchozí příští termín'],['RvOwnerName','Odpovědná osoba'],['RvOwnerMail','Odpovědná osoba - e-mail'],['RvDocUrl','Poslední zpráva - odkaz'],['RvDocName','Poslední zpráva - název']];
+const ITEM_COLS=[['RvKind','Typ úkonu'],['RvArea','Oblast'],['RvBranch','Firma'],['RvPlace','Umístění'],['RvInterval','Interval (měsíce)','num'],['RvLast','Poslední provedení'],['RvNext','Příští termín'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvContact','Kontakt'],['RvNote','Poznámka','multi'],['RvBaseLast','Výchozí poslední provedení'],['RvBaseNext','Výchozí příští termín'],['RvOwnerName','Odpovědná osoba'],['RvDeleted','Smazáno (koš)'],['RvDeletedBy','Smazal(a)'],['RvOwnerMail','Odpovědná osoba - e-mail'],['RvDocUrl','Poslední zpráva - odkaz'],['RvDocName','Poslední zpráva - název']];
 const REC_COLS=[['RvItem','Položka (ID)'],['RvDate','Datum provedení'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvNote','Výsledek','multi'],['RvDocUrl','Zpráva - odkaz'],['RvDocName','Zpráva - název']];
 
 const $=i=>document.getElementById(i);
@@ -313,7 +319,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const safeUrl=u=>typeof u==='string'&&u.startsWith('https://')?u:'';
 let msgT;
 function msg(t){const m=$('msg');m.textContent=t;try{m.hidePopover();m.showPopover()}catch{m.style.display='block'}clearTimeout(msgT);msgT=setTimeout(()=>{try{m.hidePopover()}catch{m.style.display='none'}},4000)}
-function gate(title,text,btn,fn){$('gate').hidden=false;$('app').hidden=true;$('dash').hidden=true;$('calv').hidden=true;$('g-title').textContent=title;$('g-text').textContent=text||'';
+function gate(title,text,btn,fn){$('gate').hidden=false;$('app').hidden=true;$('dash').hidden=true;$('calv').hidden=true;$('trashv').hidden=true;$('g-title').textContent=title;$('g-text').textContent=text||'';
  const b=$('g-btn');b.hidden=!btn;if(btn){b.textContent=btn;b.disabled=false;b.onclick=async()=>{b.disabled=true;try{await fn()}finally{b.disabled=false}}}}
 
 /* ---------- přihlášení a Graph ---------- */
@@ -359,10 +365,11 @@ async function createLists(){
  if(!recListId)recListId=(await g(`/sites/${siteId}/lists`,{method:'POST',scopes:SC_MANAGE,body:{displayName:C.recordsList,columns:REC_COLS.map(colDef),list:{template:'genericList'}}})).id;
 }
 const fromItem=x=>{const f=x.fields||{};return{id:String(x.id),name:f.Title||'',kind:f.RvKind||'',cat:normCat(f.RvArea),branch:f.RvBranch||'CZ',place:f.RvPlace||'',interval:Number(f.RvInterval)||12,
- last:f.RvLast||'',next:f.RvNext||'',baseLast:f.RvBaseLast||'',baseNext:f.RvBaseNext||'',supplier:f.RvSupplier||'',tech:f.RvTech||'',contact:f.RvContact||'',ownerName:f.RvOwnerName||'',ownerMail:(f.RvOwnerMail||'').toLowerCase(),note:f.RvNote||'',
+ last:f.RvLast||'',next:f.RvNext||'',baseLast:f.RvBaseLast||'',baseNext:f.RvBaseNext||'',supplier:f.RvSupplier||'',tech:f.RvTech||'',contact:f.RvContact||'',deleted:f.RvDeleted||'',deletedBy:f.RvDeletedBy||'',ownerName:f.RvOwnerName||'',ownerMail:(f.RvOwnerMail||'').toLowerCase(),note:f.RvNote||'',
  doc:safeUrl(f.RvDocUrl)?{url:f.RvDocUrl,name:f.RvDocName||'Revizní zpráva'}:null,modBy:x.lastModifiedBy?.user?.displayName||''}};
 const toFields=v=>({Title:v.name,RvKind:v.kind,RvArea:v.cat,RvBranch:v.branch,RvPlace:v.place,RvInterval:Number(v.interval)||12,RvLast:v.last,RvNext:v.next,RvSupplier:v.supplier,RvTech:v.tech,RvContact:v.contact,RvOwnerName:v.ownerName||'',RvOwnerMail:v.ownerMail||'',RvNote:v.note});
-async function loadItems(){const r=await all(`/sites/${siteId}/lists/${listId}/items?$expand=fields&$top=500`);items=r.map(fromItem);render()}
+let trash=[];
+async function loadItems(){const r=await all(`/sites/${siteId}/lists/${listId}/items?$expand=fields&$top=500`);const a=r.map(fromItem);items=a.filter(x=>!x.deleted);trash=a.filter(x=>x.deleted);render()}
 async function upload(file,itemId){
  const name=(file.name||'zprava.pdf').replace(/[\\/:*?"<>|#%~&{}]+/g,'_').slice(-120);
  const p=[C.docsFolder,itemId,today()+' '+name].map(encodeURIComponent).join('/');
@@ -413,7 +420,7 @@ function render(){
  items.forEach(it=>{if(okDate(it.next)){const m=mon.find(x=>x.k===it.next.slice(0,7));if(m)m.n++}});
  const mx=Math.max(1,...mon.map(m=>m.n));
  $('bars').innerHTML=mon.map((m,i)=>`<div class="bar${i===0?' now':''}" data-m="${m.k}" title="${m.n} termínů – otevřít v kalendáři"><em>${m.n||''}</em><i style="height:${m.n/mx*60}px"></i><small>${esc(m.l)}</small></div>`).join('');
- ownerOpts();if(typeof renderCal==='function'&&ready)renderCal();const list=filtered();
+ ownerOpts();if(typeof renderCal==='function'&&ready){renderCal();renderTrash()}const list=filtered();
  $('empty').hidden=items.length>0;$('tblwrap').hidden=!items.length;$('none').hidden=!items.length||list.length>0;
  $('rows').innerHTML=list.map(it=>{const [cl,lb]=label(it);return `<tr data-id="${esc(it.id)}">
   <td><span class="pill ${cl}">${lb}</span></td>
@@ -604,12 +611,31 @@ async function openDet(id){const it=items.find(x=>x.id===id);if(!it)return;cur=i
 $('d-hist').addEventListener('click',e=>{const b=e.target.closest('[data-redit]');if(!b||!cur)return;const r=detRecs.find(x=>x.id===b.dataset.redit);if(r)openRec(cur.id,r)});
 $('d-rec').addEventListener('click',()=>cur&&openRec(cur.id,null,true));
 $('d-edit').addEventListener('click',()=>{if(!cur)return;$('dDet').close();openItem(cur)});
-$('d-del').addEventListener('click',async()=>{if(!cur)return;if(!delArm){delArm=true;$('d-del').textContent='Opravdu smazat?';return}
- const id=cur.id;$('d-del').disabled=true;
- try{await g(`/sites/${siteId}/lists/${listId}/items/${id}`,{method:'DELETE'});items=items.filter(x=>x.id!==id);render();$('dDet').close();msg('Smazáno.');
-  const r=await all(recUrl(id));
-  for(const x of r)await g(`/sites/${siteId}/lists/${recListId}/items/${x.id}`,{method:'DELETE'})}
+$('d-del').addEventListener('click',async()=>{if(!cur)return;if(!delArm){delArm=true;$('d-del').textContent='Přesunout do koše?';return}
+ const it=cur;$('d-del').disabled=true;
+ try{const when=new Date().toISOString(),who=acct?.name||acct?.username||'';
+  await g(`/sites/${siteId}/lists/${listId}/items/${it.id}/fields`,{method:'PATCH',body:{RvDeleted:when,RvDeletedBy:who}});
+  it.deleted=when;it.deletedBy=who;items=items.filter(x=>x!==it);trash.push(it);render();$('dDet').close();msg('Zařízení je v koši – můžete ho obnovit v části Koš.')}
  catch(err){msg('Smazání se nepovedlo: '+err.message)}finally{$('d-del').disabled=false}});
+
+/* ---------- koš ---------- */
+function renderTrash(){$('trash-n').textContent=trash.length?`(${trash.length})`:'';
+ if($('trashv').hidden)return;
+ const list=[...trash].sort((a,b)=>(b.deleted||'').localeCompare(a.deleted||''));
+ $('trwrap').hidden=!list.length;$('tr-empty').hidden=list.length>0;
+ $('trrows').innerHTML=list.map(it=>`<tr data-id="${esc(it.id)}"><td><div class="nm">${esc(it.name)}</div><div class="sub">${esc(it.kind)}</div></td>
+  <td>${it.deleted?esc(new Date(it.deleted).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'})):''}</td><td>${esc(it.deletedBy)}</td>
+  <td style="white-space:nowrap"><button class="pri act" data-restore="${esc(it.id)}">Obnovit</button> <button class="ghost del act" data-purge="${esc(it.id)}">Smazat natrvalo</button></td></tr>`).join('')}
+$('trrows').addEventListener('click',async e=>{const r=e.target.closest('[data-restore]'),pz=e.target.closest('[data-purge]');
+ if(r){const it=trash.find(x=>x.id===r.dataset.restore);if(!it)return;r.disabled=true;
+  try{await g(`/sites/${siteId}/lists/${listId}/items/${it.id}/fields`,{method:'PATCH',body:{RvDeleted:'',RvDeletedBy:''}});it.deleted='';it.deletedBy='';trash=trash.filter(x=>x!==it);items.push(it);render();msg(`Obnoveno: ${it.name}`)}
+  catch(err){r.disabled=false;msg('Obnovení se nepovedlo: '+err.message)}return}
+ if(pz){const it=trash.find(x=>x.id===pz.dataset.purge);if(!it)return;
+  if(pz.dataset.arm!=='1'){pz.dataset.arm='1';pz.textContent='Opravdu? Nelze vrátit';return}
+  pz.disabled=true;
+  try{await g(`/sites/${siteId}/lists/${listId}/items/${it.id}`,{method:'DELETE'});trash=trash.filter(x=>x!==it);render();msg('Smazáno natrvalo.');
+   const rr=await all(recUrl(it.id));for(const x of rr)await g(`/sites/${siteId}/lists/${recListId}/items/${x.id}`,{method:'DELETE'})}
+  catch(err){pz.disabled=false;msg('Smazání se nepovedlo: '+err.message)}}});
 
 /* ---------- šablona ---------- */
 $('tplgo').addEventListener('click',async()=>{const sel=[...document.querySelectorAll('#tpl input:checked')].map(x=>PRESETS[x.value]);
@@ -628,10 +654,10 @@ function deepLink(){let h=location.hash;if(!DEEP.test(h)){try{h=sessionStorage.g
  if(DEEP.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
  const it=items.find(x=>x.id===m[2]);if(!it){msg('Položka z odkazu už v evidenci není.');return}
  if(m[1]==='zapsat')openRec(it.id,null,true);else openDet(it.id)}
-function route(){if(!ready)return;if(DEEP.test(location.hash)){deepLink();return}const cal=location.hash==='#kalendar';
- $('app').hidden=cal;$('dash').hidden=cal;$('calv').hidden=!cal;
- $('nv-list').toggleAttribute('aria-current',!cal);$('nv-cal').toggleAttribute('aria-current',cal);
- if(cal)renderCal()}
+function route(){if(!ready)return;if(DEEP.test(location.hash)){deepLink();return}const v=location.hash==='#kalendar'?'cal':location.hash==='#kos'?'trash':'list';
+ $('app').hidden=v!=='list';$('dash').hidden=v!=='list';$('calv').hidden=v!=='cal';$('trashv').hidden=v!=='trash';
+ $('nv-list').toggleAttribute('aria-current',v==='list');$('nv-cal').toggleAttribute('aria-current',v==='cal');$('nv-trash').toggleAttribute('aria-current',v==='trash');
+ if(v==='cal')renderCal();if(v==='trash')renderTrash()}
 addEventListener('hashchange',route);
 function renderCal(){if($('calv').hidden)return;
  const first=new Date(calY,calM,1),dim=new Date(calY,calM+1,0).getDate(),lead=(first.getDay()+6)%7,td=today();

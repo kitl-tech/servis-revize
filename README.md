@@ -46,7 +46,7 @@ v jednom e-mailu; položky bez odpovědné osoby jdou na záložní adresu. Krok
    opakovat každý **1 den**. V triggeru **Opakování**: časové pásmo (UTC+01:00) Praha, v těchto hodinách `6`, v minutách `0`.
 2. **SharePoint – Získat položky**: web Termíny kontrol, seznam `Revize`, Nejvyšší počet `5000`.
 3. **Filtrovat pole** → přejmenovat `K_reseni`. Od = `value` z kroku 2, rozšířený režim:
-   `@if(empty(item()?['RvNext']), false, or(equals(div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000), 30), and(less(div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000), 0), equals(mod(sub(0, div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000)), 7), 1))))`
+   `@if(or(empty(item()?['RvNext']), not(empty(item()?['RvDeleted']))), false, or(equals(div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000), 30), and(less(div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000), 0), equals(mod(sub(0, div(sub(ticks(item()?['RvNext']),ticks(convertFromUtc(utcNow(),'Central Europe Standard Time','yyyy-MM-dd'))),864000000000)), 7), 1))))`
 4. **Vybrat** → `Osoby`. Od = `body('K_reseni')`, mapování v textovém režimu: `toLower(coalesce(item()?['RvOwnerMail'], ''))`
 5. **Použít na každý** → `Smycka`, vstup `union(body('Osoby'), body('Osoby'))`. Uvnitř:
    1. **Filtrovat pole** → `Moje`: Od = `body('K_reseni')`, rozšířený režim:
@@ -76,6 +76,8 @@ Odkazy do aplikace: `#zapsat-<ID>` otevře formulář zápisu provedení, `#deta
 | RvInterval | interval v měsících |
 | RvLast, RvNext | poslední a příští termín, text `RRRR-MM-DD` |
 | RvOwnerName, RvOwnerMail | odpovědná osoba (jméno, e-mail z M365) |
+| RvDeleted, RvDeletedBy | koš: kdy a kdo položku smazal (prázdné = aktivní) |
+| RvBaseLast, RvBaseNext | výchozí termíny z formuláře (použijí se, když historie zmizí) |
 | RvSupplier, RvTech, RvContact, RvNote | dodavatel, revizní technik, kontakt, poznámka |
 | RvDocUrl, RvDocName | poslední revizní zpráva |
 
