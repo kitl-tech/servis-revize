@@ -192,8 +192,9 @@ dialog::backdrop{background:#2a1f1499}
 .kv{display:grid;grid-template-columns:10em minmax(0,1fr);gap:4px 12px;margin:0}
 .kv dt{color:var(--mute);font-size:14px}.kv dd{margin:0;overflow-wrap:anywhere}
 .hist{list-style:none;padding:0;margin:0;display:grid;gap:8px}
-.hist li{background:var(--card);border-radius:12px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--green)}
+.hist li{position:relative;padding-inline-end:110px!important;background:var(--card);border-radius:12px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--green)}
 .x{border:0;font-size:24px;padding:0 10px}
+.hist li .act{position:absolute;top:8px;inset-inline-end:10px}
 .del{border-color:var(--mag);color:var(--mag)}
 .pp{position:relative}
 .pp ul{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--card);border:1.5px solid var(--line);border-radius:8px;list-style:none;margin:4px 0 0;padding:4px;max-height:260px;overflow:auto;box-shadow:0 8px 24px #0003}
@@ -416,7 +417,7 @@ function render(){
  $('empty').hidden=items.length>0;$('tblwrap').hidden=!items.length;$('none').hidden=!items.length||list.length>0;
  $('rows').innerHTML=list.map(it=>{const [cl,lb]=label(it);return `<tr data-id="${esc(it.id)}">
   <td><span class="pill ${cl}">${lb}</span></td>
-  <td><div class="nm">${esc(it.name)}</div><div class="sub">${esc(it.kind)} · ${esc(CATS[it.cat]||'')}</div></td>
+  <td><div class="nm">${esc(it.name)}</div><div class="sub">${esc(it.kind)}</div></td>
   <td>${esc(it.place)}</td>
   <td><b>${fmt(it.next)}</b></td><td>${fmt(it.last)}</td>
   <td>${esc(it.supplier)}<div class="sub">${esc(it.tech)}</div></td>
@@ -596,7 +597,7 @@ async function openDet(id){const it=items.find(x=>x.id===id);if(!it)return;cur=i
   if(top&&top.RvDate>(it.last||'')){recs=await syncItem(it);detKV(it)}
   if(!recs.length&&!it.baseLast&&!it.baseNext&&(okDate(it.last)||okDate(it.next))){try{await g(`/sites/${siteId}/lists/${listId}/items/${it.id}/fields`,{method:'PATCH',body:{RvBaseLast:it.last,RvBaseNext:it.next}});it.baseLast=it.last;it.baseNext=it.next}catch{}}
   detRecs=recs;
-  $('d-hist').innerHTML=recs.length?recs.map(x=>`<li><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><div><b>${fmt(x.RvDate)}</b>${x.RvSupplier||x.RvTech?' · '+esc([x.RvSupplier,x.RvTech].filter(Boolean).join(', ')):''}</div><button class="ghost act" data-redit="${esc(x.id)}">Upravit</button></div>
+  $('d-hist').innerHTML=recs.length?recs.map(x=>`<li><button class="ghost act" data-redit="${esc(x.id)}">Upravit</button><div><b>${fmt(x.RvDate)}</b>${x.RvSupplier||x.RvTech?' · '+esc([x.RvSupplier,x.RvTech].filter(Boolean).join(', ')):''}</div>
    ${x.RvNote?`<div>${esc(x.RvNote)}</div>`:''}${safeUrl(x.RvDocUrl)?`<div><a href="${esc(x.RvDocUrl)}" target="_blank" rel="noopener">${esc(x.RvDocName||'Revizní zpráva')}</a></div>`:''}
    <div class="sub">Zapsal(a): ${esc(x.by||'—')}</div></li>`).join(''):'<li class="note">Zatím žádný záznam o provedení.</li>'}
  catch(err){$('d-hist').innerHTML='';const li=document.createElement('li');li.className='note';li.textContent='Historii se nepodařilo načíst: '+err.message;$('d-hist').append(li)}}
