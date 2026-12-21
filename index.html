@@ -295,7 +295,7 @@ const PRESETS=[
  ['servis','Servis VZT / klimatizace',12],
  ['revize','Kontrola skladových regálů',12],
  ['revize','Revize zdvihacího zařízení / VZV',12]];
-const ITEM_COLS=[['RvKind','Typ úkonu'],['RvArea','Oblast'],['RvBranch','Firma'],['RvPlace','Umístění'],['RvInterval','Interval (měsíce)','num'],['RvLast','Poslední provedení'],['RvNext','Příští termín'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvContact','Kontakt'],['RvNote','Poznámka','multi'],['RvOwnerName','Odpovědná osoba'],['RvOwnerMail','Odpovědná osoba - e-mail'],['RvDocUrl','Poslední zpráva - odkaz'],['RvDocName','Poslední zpráva - název']];
+const ITEM_COLS=[['RvKind','Typ úkonu'],['RvArea','Oblast'],['RvBranch','Firma'],['RvPlace','Umístění'],['RvInterval','Interval (měsíce)','num'],['RvLast','Poslední provedení'],['RvNext','Příští termín'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvContact','Kontakt'],['RvNote','Poznámka','multi'],['RvBaseLast','Výchozí poslední provedení'],['RvBaseNext','Výchozí příští termín'],['RvOwnerName','Odpovědná osoba'],['RvOwnerMail','Odpovědná osoba - e-mail'],['RvDocUrl','Poslední zpráva - odkaz'],['RvDocName','Poslední zpráva - název']];
 const REC_COLS=[['RvItem','Položka (ID)'],['RvDate','Datum provedení'],['RvSupplier','Dodavatel'],['RvTech','Revizní technik'],['RvNote','Výsledek','multi'],['RvDocUrl','Zpráva - odkaz'],['RvDocName','Zpráva - název']];
 
 const $=i=>document.getElementById(i);
@@ -358,7 +358,7 @@ async function createLists(){
  if(!recListId)recListId=(await g(`/sites/${siteId}/lists`,{method:'POST',scopes:SC_MANAGE,body:{displayName:C.recordsList,columns:REC_COLS.map(colDef),list:{template:'genericList'}}})).id;
 }
 const fromItem=x=>{const f=x.fields||{};return{id:String(x.id),name:f.Title||'',kind:f.RvKind||'',cat:normCat(f.RvArea),branch:f.RvBranch||'CZ',place:f.RvPlace||'',interval:Number(f.RvInterval)||12,
- last:f.RvLast||'',next:f.RvNext||'',supplier:f.RvSupplier||'',tech:f.RvTech||'',contact:f.RvContact||'',ownerName:f.RvOwnerName||'',ownerMail:(f.RvOwnerMail||'').toLowerCase(),note:f.RvNote||'',
+ last:f.RvLast||'',next:f.RvNext||'',baseLast:f.RvBaseLast||'',baseNext:f.RvBaseNext||'',supplier:f.RvSupplier||'',tech:f.RvTech||'',contact:f.RvContact||'',ownerName:f.RvOwnerName||'',ownerMail:(f.RvOwnerMail||'').toLowerCase(),note:f.RvNote||'',
  doc:safeUrl(f.RvDocUrl)?{url:f.RvDocUrl,name:f.RvDocName||'Revizní zpráva'}:null,modBy:x.lastModifiedBy?.user?.displayName||''}};
 const toFields=v=>({Title:v.name,RvKind:v.kind,RvArea:v.cat,RvBranch:v.branch,RvPlace:v.place,RvInterval:Number(v.interval)||12,RvLast:v.last,RvNext:v.next,RvSupplier:v.supplier,RvTech:v.tech,RvContact:v.contact,RvOwnerName:v.ownerName||'',RvOwnerMail:v.ownerMail||'',RvNote:v.note});
 async function loadItems(){const r=await all(`/sites/${siteId}/lists/${listId}/items?$expand=fields&$top=500`);items=r.map(fromItem);render()}
@@ -506,10 +506,13 @@ $('fItem').addEventListener('submit',async e=>{
  const v={kind:$('f-kind').value.trim(),name:$('f-name').value.trim(),cat:$('f-cat').value,place:$('f-place').value.trim(),
   interval:Number($('f-int').value)||12,last:$('f-last').value,next:$('f-next').value||addM($('f-last').value,$('f-int').value),
   supplier:$('f-sup').value.trim(),tech:$('f-tech').value.trim(),contact:$('f-con').value.trim(),note:$('f-note').value.trim(),ownerName:owner?.name||'',ownerMail:owner?.mail||''};
+ const prev=editId?items.find(x=>x.id===editId):null;
+ const fields=toFields(v);
+ if(!prev||v.last!==prev.last||v.next!==prev.next){fields.RvBaseLast=v.last;fields.RvBaseNext=v.next;v.baseLast=v.last;v.baseNext=v.next}
  $('f-save').disabled=true;
  try{
-  if(editId){await g(`/sites/${siteId}/lists/${listId}/items/${editId}/fields`,{method:'PATCH',body:toFields(v)});const i=items.findIndex(x=>x.id===editId);if(i>=0)items[i]={...items[i],...v}}
-  else{const r=await g(`/sites/${siteId}/lists/${listId}/items`,{method:'POST',body:{fields:toFields(v)}});items.push(fromItem(r))}
+  if(editId){await g(`/sites/${siteId}/lists/${listId}/items/${editId}/fields`,{method:'PATCH',body:fields});const i=items.findIndex(x=>x.id===editId);if(i>=0)items[i]={...items[i],...v}}
+  else{const r=await g(`/sites/${siteId}/lists/${listId}/items`,{method:'POST',body:{fields}});items.push(fromItem(r))}
   render();$('dItem').close();msg('Uloženo.');if(editId)openDet(editId)}
  catch(err){msg('Uložení se nepovedlo: '+err.message)}
  finally{$('f-save').disabled=false}});
@@ -518,16 +521,21 @@ $('fItem').addEventListener('submit',async e=>{
 const recUrl=id=>`/sites/${siteId}/lists/${recListId}/items?$expand=fields&$top=500&$filter=fields/RvItem eq '${encodeURIComponent(id)}'`;
 async function loadRecs(id){const r=await all(recUrl(id));return r.map(x=>({...x.fields,id:String(x.id),by:x.createdBy?.user?.displayName||''})).sort((a,b)=>(a.RvDate||'')<(b.RvDate||'')?1:-1)}
 // Srovná poslední/příští termín a poslední zprávu zařízení podle historie.
+// Srovná poslední/příští termín a poslední zprávu zařízení podle historie.
+// Bez záznamů (nebo když je ruční nastavení novější) platí výchozí termíny zadané ve formuláři zařízení.
 async function syncItem(it,hint={}){
  const recs=await loadRecs(it.id);const top=recs.find(r=>okDate(r.RvDate));const upd={};
- if(top){
-  const reset=top.RvDate>(it.last||'')||(hint.prevDate&&hint.prevDate===it.last);
-  if(reset&&top.RvDate!==it.last){upd.RvLast=top.RvDate;upd.RvNext=hint.date===top.RvDate&&okDate(hint.next)?hint.next:addM(top.RvDate,it.interval)}
-  else if(hint.date&&hint.date===top.RvDate&&top.RvDate===it.last&&okDate(hint.next)&&hint.next!==it.next)upd.RvNext=hint.next;
-  if(hint.date&&hint.date===top.RvDate&&(upd.RvLast||top.RvDate===it.last)){if(hint.sup!==undefined&&hint.sup!==it.supplier)upd.RvSupplier=hint.sup;if(hint.tech!==undefined&&hint.tech!==it.tech)upd.RvTech=hint.tech}
+ const cand=top?top.RvDate:'',base=okDate(it.baseLast)?it.baseLast:'';
+ let tLast='',tNext='';
+ if(cand&&cand>=base){tLast=cand;tNext=hint.date===cand&&okDate(hint.next)?hint.next:(cand===it.last&&okDate(it.next)?it.next:addM(cand,it.interval))}
+ else if(base||okDate(it.baseNext)){tLast=base;tNext=okDate(it.baseNext)?it.baseNext:addM(base,it.interval)}
+ if(tLast||tNext){
+  const reset=tLast>(it.last||'')||(hint.prevDate&&hint.prevDate===it.last)||(hint.date&&hint.date===tLast);
+  if(reset){if(tLast!==it.last)upd.RvLast=tLast;if(tNext!==it.next)upd.RvNext=tNext}
+  if(cand&&hint.date&&hint.date===cand&&tLast===cand){if(hint.sup!==undefined&&hint.sup!==it.supplier)upd.RvSupplier=hint.sup;if(hint.tech!==undefined&&hint.tech!==it.tech)upd.RvTech=hint.tech}
  }
  const d=recs.find(r=>safeUrl(r.RvDocUrl));const du=d?d.RvDocUrl:'';
- if(recs.length&&du!==(it.doc?.url||'')){upd.RvDocUrl=du;upd.RvDocName=d?d.RvDocName||'':''}
+ if(du!==(it.doc?.url||'')&&(recs.length||hint.prevDate)){upd.RvDocUrl=du;upd.RvDocName=d?d.RvDocName||'':''}
  if(Object.keys(upd).length){
   await g(`/sites/${siteId}/lists/${listId}/items/${it.id}/fields`,{method:'PATCH',body:upd});
   if('RvLast' in upd)it.last=upd.RvLast;if('RvNext' in upd)it.next=upd.RvNext;if('RvSupplier' in upd)it.supplier=upd.RvSupplier;if('RvTech' in upd)it.tech=upd.RvTech;
@@ -586,6 +594,7 @@ async function openDet(id){const it=items.find(x=>x.id===id);if(!it)return;cur=i
   if(cur?.id!==id)return;
   const top=recs.find(r=>okDate(r.RvDate));
   if(top&&top.RvDate>(it.last||'')){recs=await syncItem(it);detKV(it)}
+  if(!recs.length&&!it.baseLast&&!it.baseNext&&(okDate(it.last)||okDate(it.next))){try{await g(`/sites/${siteId}/lists/${listId}/items/${it.id}/fields`,{method:'PATCH',body:{RvBaseLast:it.last,RvBaseNext:it.next}});it.baseLast=it.last;it.baseNext=it.next}catch{}}
   detRecs=recs;
   $('d-hist').innerHTML=recs.length?recs.map(x=>`<li><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><div><b>${fmt(x.RvDate)}</b>${x.RvSupplier||x.RvTech?' · '+esc([x.RvSupplier,x.RvTech].filter(Boolean).join(', ')):''}</div><button class="ghost act" data-redit="${esc(x.id)}">Upravit</button></div>
    ${x.RvNote?`<div>${esc(x.RvNote)}</div>`:''}${safeUrl(x.RvDocUrl)?`<div><a href="${esc(x.RvDocUrl)}" target="_blank" rel="noopener">${esc(x.RvDocName||'Revizní zpráva')}</a></div>`:''}
